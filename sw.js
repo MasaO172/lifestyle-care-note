@@ -1,5 +1,5 @@
 const CACHE_PREFIX="lifestyle-care-note-";
-const CACHE=CACHE_PREFIX+"v64";
+const CACHE=CACHE_PREFIX+"v66";
 
 /*
   起動に必須の3ファイルはインストール時に必ずキャッシュする。

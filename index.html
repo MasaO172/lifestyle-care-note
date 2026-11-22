@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="生活習慣ケアノート">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>生活習慣ケアノート v64</title>
+<title>生活習慣ケアノート v66</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
   <div class="brand">
     <div class="logo"><img src="./icon-192.png" alt="生活習慣ケアノート アイコン"></div>
     <div>
-      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v64</span></h1>
+      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v66</span></h1>
       <div class="subtitle">体重・血糖・血圧・食事・外来経過をひとつに</div>
     </div>
   </div>
@@ -34,19 +34,20 @@
       <div><label for="steps">歩数</label><input type="number" id="steps" inputmode="numeric" min="0" step="1" placeholder="例：6500"></div>
     </div>
     <h3>自宅測定</h3>
-    <div class="daily-measure-summary">表示項目：<strong id="dailyMeasureSummary">体重</strong></div>
+    <div class="daily-measure-summary">表示項目：<strong id="dailyMeasureSummary">体重・排便</strong></div>
     <div class="row" style="margin-top:9px">
       <button id="dailyMeasureSettingsBtn" class="secondary small" type="button">測定項目を設定</button>
-      <button id="dailyMeasureTempAddBtn" class="secondary small" type="button">＋ 今回だけ項目を追加</button>
+      <button id="dailyMeasureTempAddBtn" class="secondary small" type="button">＋ その他の記録を追加（体脂肪・筋肉量・血糖・血圧など）</button>
       <button id="dailyMeasureShowAllBtn" class="ghost small" type="button">すべて表示</button>
       <button id="dailyMeasureNormalBtn" class="ghost small" type="button">通常表示に戻す</button>
     </div>
 
     <div id="dailyMeasureSettingsPanel" class="field-picker" style="display:none">
       <strong>普段表示する測定項目</strong>
-      <div class="note">体重は常に表示します。体脂肪率・筋肉量・血糖自己測定・血圧を普段の入力項目に追加できます。この設定は端末内に保存されます。</div>
+      <div class="note">体重と排便ありは常に表示します。体脂肪率・筋肉量・血糖自己測定・血圧を普段の入力項目に追加できます。この設定は端末内に保存されます。</div>
       <div class="field-picker-grid">
         <label class="field-picker-option"><input type="checkbox" checked disabled>体重（常に表示）</label>
+        <label class="field-picker-option"><input type="checkbox" checked disabled>排便あり（常に表示）</label>
         <label class="field-picker-option"><input type="checkbox" class="daily-measure-perm-option" value="bodyFat">体脂肪率</label>
         <label class="field-picker-option"><input type="checkbox" class="daily-measure-perm-option" value="muscleMass">筋肉量</label>
         <label class="field-picker-option"><input type="checkbox" class="daily-measure-perm-option" value="smbg">血糖自己測定</label>
@@ -59,8 +60,8 @@
     </div>
 
     <div id="dailyMeasureTempPanel" class="field-picker" style="display:none">
-      <strong>今回だけ追加する測定項目</strong>
-      <div class="note">この日の入力画面だけに追加します。普段の表示設定は変更しません。</div>
+      <strong>その他の記録を追加（今回のみ）</strong>
+      <div class="note">体脂肪率・筋肉量・血糖自己測定・血圧を、この日の入力画面だけに追加できます。普段の表示設定は変更しません。</div>
       <div class="field-picker-grid" id="dailyMeasureTempOptions"></div>
       <div class="row" style="margin-top:9px">
         <button id="dailyMeasureApplyTempBtn" type="button" class="small">選択した項目を追加</button>
@@ -126,8 +127,12 @@
       </div>
       <div class="note" style="margin-top:6px">収縮期血圧（上）／拡張期血圧（下）の順に入力してください。</div>
     </div>
-    <div data-daily-measure-field="bowel" class="daily-measure-hidden bowel-field">
-      <strong>排便あり</strong>
+    <div class="bowel-field">
+      <label class="bowel-check-label" for="bowelMovement">
+        <input type="checkbox" id="bowelMovement">
+        <span>排便あり</span>
+      </label>
+      <div class="note bowel-check-note">排便があった日にチェックしてください。</div>
     </div>
     <div id="legacyBodyMeasureNote" class="note" style="display:none;margin-top:8px"></div>
     <h3>食事</h3>
@@ -1177,7 +1182,7 @@
     <div class="privacy">
       <strong>このアプリの記録は端末内に保存されます。</strong><br>
       患者さんの記録を病院・GitHub・外部解析サービスへ自動送信する機能はありません。
-      v64では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
+      v66では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
       外部へのJavaScript通信・外部スクリプト実行を制限しています。
     </div>
     <div class="note" style="margin-top:8px">

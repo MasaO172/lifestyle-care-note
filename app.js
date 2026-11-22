@@ -984,8 +984,11 @@ function updateDailyMeasureSummary(){
   const base=loadDailyMeasureSettings();
   const extra=[...dailyMeasureTemporaryFields].filter(x=>!base.includes(x));
   let txt=base.map(k=>DAILY_MEASURE_LABELS[k]).join("・");
-  if(dailyMeasureShowAllTemporary)txt="体重・体脂肪率・筋肉量・血糖自己測定・血圧（今回のみ全表示）";
-  else if(extra.length)txt+=` ＋ 今回のみ：${extra.map(k=>DAILY_MEASURE_LABELS[k]).join("・")}`;
+  if(dailyMeasureShowAllTemporary)txt="体重・体脂肪率・筋肉量・血糖自己測定・血圧・排便（今回のみ全表示）";
+  else{
+    txt+=`${txt?"・":""}排便`;
+    if(extra.length)txt+=` ＋ 今回のみ：${extra.map(k=>DAILY_MEASURE_LABELS[k]).join("・")}`;
+  }
   $("dailyMeasureSummary").textContent=txt;
 }
 function applyDailyMeasureVisibility(){
@@ -1004,7 +1007,6 @@ function renderDailyMeasureTempOptions(){
   const box=$("dailyMeasureTempOptions");
   box.innerHTML="";
   const options=["bodyFat","muscleMass","smbg","bp"].filter(k=>!permanent.has(k));
-  options.push("bowel"); // 排便は「今回だけ追加」専用
   options.forEach(k=>{
     const lab=document.createElement("label");
     lab.className="field-picker-option";
@@ -1024,7 +1026,6 @@ function includeRecordedDailyMeasureFields(rec){
   if([rec.muscleMassMorning,rec.muscleMassEvening,rec.muscleMass].some(v=>v!==null&&v!==undefined))dailyMeasureTemporaryFields.add("muscleMass");
   if(SMBG_KEYS.some(k=>rec[k]!==null&&rec[k]!==undefined))dailyMeasureTemporaryFields.add("smbg");
   if([rec.bpMorningSbp,rec.bpMorningDbp,rec.bpEveningSbp,rec.bpEveningDbp].some(v=>v!==null&&v!==undefined))dailyMeasureTemporaryFields.add("bp");
-  if(rec.bowelMovement===true)dailyMeasureTemporaryFields.add("bowel");
   applyDailyMeasureVisibility();
 }
 
@@ -1057,6 +1058,7 @@ function setDailyForm(rec){
   $("bpMorningSbp").value=rec?.bpMorningSbp??"";$("bpMorningDbp").value=rec?.bpMorningDbp??"";
   $("bpEveningSbp").value=rec?.bpEveningSbp??"";$("bpEveningDbp").value=rec?.bpEveningDbp??"";
   currentBowelMovement=rec?.bowelMovement===true;
+  if($("bowelMovement"))$("bowelMovement").checked=currentBowelMovement;
   loadedLegacyBodyFat=rec?.bodyFat??null;loadedLegacyMuscleMass=rec?.muscleMass??null;
   const legacy=[];
   if(loadedLegacyBodyFat!==null)legacy.push(`旧形式の体脂肪率 ${Number(loadedLegacyBodyFat).toFixed(1)}%`);
@@ -1790,8 +1792,9 @@ function drawSimpleLineChart(svg,records,series,unit,height=330,target=null,date
     min=rawMin-pad;max=rawMax+pad;if(max-min<(unit==="%"?1:2)){min-=.5;max+=.5}
   }
   if(backgroundType==="hba1c"){
-    // HbA1cの5領域（<6, 6-7, 7-8, 8-10, >=10）が分かるよう表示範囲を確保
-    min=Math.min(min,5.5);
+    // HbA1cの色分け境界は従来どおり。
+    // 軸目盛りは 5.0, 6.0, 7.0... の整数値にそろえるため下限を5.0まで確保する。
+    min=Math.min(min,5.0);
     max=Math.max(max,10.5)
   }
   const dates=[...new Set(records.map(r=>r.date))];
@@ -1804,6 +1807,13 @@ function drawSimpleLineChart(svg,records,series,unit,height=330,target=null,date
       const y=yFor(v);
       svg.appendChild(svgEl("line",{x1:L,y1:y,x2:W-R,y2:y,stroke:"#d7e1de","stroke-width":"1"}));
       svg.appendChild(svgEl("text",{x:L-8,y:y+5,"text-anchor":"end",fill:"#40524e","font-size":"14","font-weight":"800"},v.toFixed(1)))
+    }
+  }else if(backgroundType==="hba1c"){
+    // HbA1cは整数%の位置に目盛りと横線を固定（5.0, 6.0, 7.0...）。
+    for(let v=Math.ceil(min);v<=Math.floor(max);v+=1){
+      const y=yFor(v);
+      svg.appendChild(svgEl("line",{x1:L,y1:y,x2:W-R,y2:y,stroke:"#dfe7e4","stroke-width":"1"}));
+      svg.appendChild(svgEl("text",{x:L-8,y:y+4,"text-anchor":"end",fill:"#40524e","font-size":"14","font-weight":"700"},v.toFixed(1)))
     }
   }else{
     for(let i=0;i<=5;i++){
@@ -2344,8 +2354,8 @@ function drawVisitCombinedChart(svg,records,targetWeight=null){
     wAxis=sep.wAxis;aAxis=sep.aAxis
   }
   if(aAxis){
-    // HbA1cの5領域が見えるよう右軸範囲を確保
-    aAxis={min:Math.min(aAxis.min,5.5),max:Math.max(aAxis.max,10.5)}
+    // HbA1cの色分けは従来どおり。右軸の整数目盛りが5.0から見えるよう範囲を確保。
+    aAxis={min:Math.min(aAxis.min,5.0),max:Math.max(aAxis.max,10.5)}
   }
 
   const dates=[...new Set(records.map(r=>r.date))];
@@ -2364,9 +2374,8 @@ function drawVisitCombinedChart(svg,records,targetWeight=null){
     }
   }
   if(aAxis){
-    for(let i=0;i<=5;i++){
-      const y=T+(H-T-B)*i/5;
-      const v=aAxis.max-(aAxis.max-aAxis.min)*i/5;
+    for(let v=Math.ceil(aAxis.min);v<=Math.floor(aAxis.max);v+=1){
+      const y=yA(v);
       svg.appendChild(svgEl("text",{x:W-R+9,y:y+4,"text-anchor":"start",fill:"#765a98","font-size":"14","font-weight":"800"},v.toFixed(1)))
     }
   }
@@ -2780,7 +2789,7 @@ function dataURLToBlob(dataURL){
 }
 async function buildBackupPayload(){
   return {
-    app:"生活習慣ケアノート",version:64,exportedAt:new Date().toISOString(),
+    app:"生活習慣ケアノート",version:66,exportedAt:new Date().toISOString(),
     settings:loadSettings(),
     preferences:{
       visitFields:loadVisitFieldSettings(),
@@ -3259,20 +3268,12 @@ $("dailyMeasureTempAddBtn").onclick=()=>{
 };
 $("dailyMeasureCancelTempBtn").onclick=()=>{$("dailyMeasureTempPanel").style.display="none"};
 $("dailyMeasureApplyTempBtn").onclick=()=>{
-  const checked=new Set([...document.querySelectorAll(".daily-measure-temp-option:checked")].map(cb=>cb.value));
   document.querySelectorAll(".daily-measure-temp-option:checked").forEach(cb=>{
-    if(cb.value!=="bowel")dailyMeasureTemporaryFields.add(cb.value)
+    dailyMeasureTemporaryFields.add(cb.value)
   });
-
-  // 「排便あり」は選択した時点で記録完了。追加後は文字だけ表示する。
-  currentBowelMovement=checked.has("bowel");
-  if(currentBowelMovement)dailyMeasureTemporaryFields.add("bowel");
-  else dailyMeasureTemporaryFields.delete("bowel");
-
   dailyMeasureShowAllTemporary=false;
   applyDailyMeasureVisibility();
   $("dailyMeasureTempPanel").style.display="none";
-  scheduleDailyAutoSave(100);
 };
 $("dailyMeasureShowAllBtn").onclick=()=>{
   dailyMeasureShowAllTemporary=true;
@@ -3355,6 +3356,12 @@ $("savePhotoSettingsBtn").onclick=async()=>{
 };
 $("cleanupPhotosBtn").onclick=async()=>{await cleanupExpiredPhotos(true);await refreshStorageUsage()};
 $("deleteAllPhotosBtn").onclick=async()=>{if(confirm("食事写真をすべて削除しますか？\n体重・文字の食事記録・外来記録は削除されません。")){const dates=[...new Set((await getAllMealPhotos()).map(p=>p.date))];await clearMealPhotos();for(const date of dates)await syncDailyRecordPhotoMarker(date);await loadMealPhotosForDate($("date").value);await refreshStorageUsage();setSaveStatus("photoSettingsStatus","食事写真をすべて削除しました。","ok")}};
+
+// 排便は常時表示。チェックだけでその日の記録として自動保存する。
+$("bowelMovement").addEventListener("change",e=>{
+  currentBowelMovement=e.target.checked===true;
+  scheduleDailyAutoSave(100);
+});
 
 // 日常記録：文字入力・数値入力のたびに下書きを即時退避し、少し待って自動保存
 ["weightMorning","weightEvening","bodyFatMorning","bodyFatEvening","muscleMassMorning","muscleMassEvening",...SMBG_KEYS,"bpMorningSbp","bpMorningDbp","bpEveningSbp","bpEveningDbp","steps","breakfast","lunch","dinner","snack","note"].forEach(id=>{

@@ -767,3 +767,10 @@ body.photo-editor-open{overflow:hidden}
 #photoEditorCanvas{cursor:move}
 .photo-editor-help strong{color:#263a35}
 .photo-editor-aspects button{min-width:62px}
+
+
+/* v66: 排便を通常表示・追加ボタンの案内性改善 */
+#dailyMeasureTempAddBtn{white-space:normal;line-height:1.35;text-align:left}
+.bowel-check-label{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:850;color:#344a44;cursor:pointer}
+.bowel-check-label input{width:22px;height:22px;accent-color:var(--accent);margin:0}
+.bowel-check-note{margin-top:5px}
