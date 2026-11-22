@@ -774,3 +774,18 @@ body.photo-editor-open{overflow:hidden}
 .bowel-check-label{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:850;color:#344a44;cursor:pointer}
 .bowel-check-label input{width:22px;height:22px;accent-color:var(--accent);margin:0}
 .bowel-check-note{margin-top:5px}
+
+
+/* v67: 測定項目選択を分かりやすく */
+.daily-measure-picker-row{display:block}
+.daily-measure-picker-btn{
+  width:100%;text-align:left;padding:11px 13px;font-size:13px;font-weight:850;
+  border:1.5px solid #8fb7ad;background:#f3faf7;color:#285d54
+}
+.daily-measure-picker-btn:hover{background:#eaf6f1}
+.weight-entry-box .weight-ocr-btn{
+  width:100%;margin-top:6px;padding:7px 8px;font-size:11px
+}
+.weight-ocr-status{margin-top:7px;line-height:1.55}
+.weight-ocr-status.ok{color:#2f6f65;font-weight:700}
+.weight-ocr-status.warn{color:#a56a16;font-weight:700}

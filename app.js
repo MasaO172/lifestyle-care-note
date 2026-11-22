@@ -45,8 +45,7 @@ const SMBG_CHART_MODE_KEY="weightControlSmbgChartModeV28";
 const BP_CHART_MODE_KEY="weightControlBpChartModeV35";
 const EYE_RECORDS_KEY="weightControlEyeRecordsV35";
 const MEDICATION_PERIODS_KEY="weightControlMedicationPeriodsV54";
-let dailyMeasureTemporaryFields=new Set();
-let dailyMeasureShowAllTemporary=false;
+let dailyMeasureTemporaryFields=new Set(); // 保存済みデータがある項目をその日だけ自動表示する内部用
 let db=null,useFallback=false,selectedPeriod=14,selectedVisitPeriod=365,selectedSmbgPeriod=14,selectedBpPeriod=14,selectedChartMode="continuous";
 const VISIT_CHART_MODE_KEY="weightControlVisitChartModeV19";
 let selectedVisitChartMode=localStorage.getItem(VISIT_CHART_MODE_KEY)||"separate";
@@ -94,6 +93,115 @@ function setSaveStatus(id,text,kind=""){
   const el=$(id); if(!el)return;
   el.textContent=text;
   el.style.color=kind==="ok"?"#2f6f65":kind==="warn"?"#a56a16":"#687673";
+}
+
+let weightOcrTargetId=null;
+
+function setWeightOcrStatus(text,kind=""){
+  const el=$("weightOcrStatus");if(!el)return;
+  el.textContent=text;
+  el.classList.toggle("warn",kind==="warn");
+  el.classList.toggle("ok",kind==="ok")
+}
+async function createLocalTextDetector(){
+  if(!("TextDetector" in window))return null;
+  try{
+    if(typeof TextDetector.availability==="function"){
+      const availability=await TextDetector.availability({languages:["en"]});
+      if(availability && (availability.available===false || availability==="unavailable"))return null
+    }
+  }catch(e){}
+  try{
+    if(typeof TextDetector.create==="function")return await TextDetector.create({languages:["en"]})
+  }catch(e){}
+  try{return new TextDetector()}catch(e){return null}
+}
+function normalizeOcrText(s){
+  return String(s||"")
+    .replace(/[Oo]/g,"0")
+    .replace(/[Il|]/g,"1")
+    .replace(/,/g,".")
+}
+function extractWeightOcrCandidates(blocks){
+  const found=[];
+  (blocks||[]).forEach((block,blockIndex)=>{
+    const raw=normalizeOcrText(block?.rawValue ?? block?.text ?? "");
+    const hasKg=/kg/i.test(raw);
+    const matches=raw.match(/\d{2,4}(?:\.\d{1,2})?/g)||[];
+    matches.forEach(token=>{
+      let value=Number(token),inferred=false;
+      if(!Number.isFinite(value))return;
+      if(value>400 && value<=4000 && !token.includes(".")){
+        const divided=value/10;
+        if(divided>=20&&divided<=400){value=divided;inferred=true}
+      }
+      if(value<20||value>400)return;
+      const oneDecimal=Math.round(value*10)/10;
+      let score=0;
+      if(hasKg)score+=6;
+      if(token.includes("."))score+=4;
+      if(/\.\d$/.test(token))score+=2;
+      if(inferred)score-=1;
+      if(oneDecimal>=30&&oneDecimal<=250)score+=1;
+      found.push({value:oneDecimal,score,raw,blockIndex})
+    })
+  });
+  const bestByValue=new Map();
+  found.forEach(x=>{
+    const key=x.value.toFixed(1);
+    const prev=bestByValue.get(key);
+    if(!prev||x.score>prev.score)bestByValue.set(key,x)
+  });
+  return [...bestByValue.values()].sort((a,b)=>b.score-a.score||a.blockIndex-b.blockIndex)
+}
+async function detectWeightFromPhoto(file){
+  const detector=await createLocalTextDetector();
+  if(!detector)throw new Error("この端末・ブラウザは、Webアプリから利用できる端末内OCRに対応していません。");
+  let bitmap=null;
+  try{
+    bitmap=await createImageBitmap(file);
+    let blocks=await detector.detect(bitmap);
+    let candidates=extractWeightOcrCandidates(blocks);
+
+    // 読み取れない場合は高コントラスト画像でもう一度試す。
+    if(!candidates.length){
+      const maxSide=1600;
+      const scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext("2d",{alpha:false});
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+      const d=image.data;
+      for(let i=0;i<d.length;i+=4){
+        const y=.299*d[i]+.587*d[i+1]+.114*d[i+2];
+        const v=y<145?20:y>205?245:Math.max(0,Math.min(255,(y-145)*4.25));
+        d[i]=d[i+1]=d[i+2]=v
+      }
+      ctx.putImageData(image,0,0);
+      blocks=await detector.detect(canvas);
+      candidates=extractWeightOcrCandidates(blocks)
+    }
+    if(!candidates.length)throw new Error("体重らしい数値を読み取れませんでした。表示部分を大きく、正面から撮影してお試しください。");
+    return candidates[0].value
+  }finally{
+    try{bitmap?.close?.()}catch(e){}
+  }
+}
+async function handleWeightOcrFile(file){
+  const target=$(weightOcrTargetId);
+  if(!file||!target)return;
+  setWeightOcrStatus("写真内の体重表示を端末内で読み取っています…","");
+  try{
+    const value=await detectWeightFromPhoto(file);
+    target.value=value.toFixed(1);
+    target.dispatchEvent(new Event("input",{bubbles:true}));
+    target.dispatchEvent(new Event("change",{bubbles:true}));
+    setWeightOcrStatus(`${value.toFixed(1)} kg と読み取り、${weightOcrTargetId==="weightMorning"?"朝":"夜"}の体重に入力しました。違う場合は数字を直接修正してください。`,"ok")
+  }catch(e){
+    setWeightOcrStatus(`${e.message} 写真は外部送信・保存していません。`,"warn")
+  }
 }
 
 
@@ -977,17 +1085,15 @@ function saveDailyMeasureSettings(fields){
   localStorage.setItem(DAILY_MEASURE_SETTINGS_KEY,JSON.stringify(clean));
 }
 function currentVisibleDailyMeasureFields(){
-  if(dailyMeasureShowAllTemporary)return new Set(ALL_DAILY_MEASURE_FIELDS);
   return new Set([...loadDailyMeasureSettings(),...dailyMeasureTemporaryFields,"weight"])
 }
 function updateDailyMeasureSummary(){
   const base=loadDailyMeasureSettings();
-  const extra=[...dailyMeasureTemporaryFields].filter(x=>!base.includes(x));
+  const recordedOnly=[...dailyMeasureTemporaryFields].filter(x=>!base.includes(x));
   let txt=base.map(k=>DAILY_MEASURE_LABELS[k]).join("・");
-  if(dailyMeasureShowAllTemporary)txt="体重・体脂肪率・筋肉量・血糖自己測定・血圧・排便（今回のみ全表示）";
-  else{
-    txt+=`${txt?"・":""}排便`;
-    if(extra.length)txt+=` ＋ 今回のみ：${extra.map(k=>DAILY_MEASURE_LABELS[k]).join("・")}`;
+  txt+=`${txt?"・":""}排便`;
+  if(recordedOnly.length){
+    txt+=`（この日の保存済み項目：${recordedOnly.map(k=>DAILY_MEASURE_LABELS[k]).join("・")}も表示中）`
   }
   $("dailyMeasureSummary").textContent=txt;
 }
@@ -1002,22 +1108,8 @@ function syncDailyMeasureSettingCheckboxes(){
   const selected=new Set(loadDailyMeasureSettings());
   document.querySelectorAll(".daily-measure-perm-option").forEach(cb=>cb.checked=selected.has(cb.value));
 }
-function renderDailyMeasureTempOptions(){
-  const permanent=new Set(loadDailyMeasureSettings());
-  const box=$("dailyMeasureTempOptions");
-  box.innerHTML="";
-  const options=["bodyFat","muscleMass","smbg","bp"].filter(k=>!permanent.has(k));
-  options.forEach(k=>{
-    const lab=document.createElement("label");
-    lab.className="field-picker-option";
-    lab.innerHTML=`<input type="checkbox" class="daily-measure-temp-option" value="${k}" ${dailyMeasureTemporaryFields.has(k)?"checked":""}>${DAILY_MEASURE_LABELS[k]}`;
-    box.appendChild(lab);
-  });
-}
-function resetDailyMeasureTemporaryDisplay(){
+function resetDailyMeasureRecordedDisplay(){
   dailyMeasureTemporaryFields.clear();
-  dailyMeasureShowAllTemporary=false;
-  $("dailyMeasureTempPanel").style.display="none";
   applyDailyMeasureVisibility();
 }
 function includeRecordedDailyMeasureFields(rec){
@@ -2789,7 +2881,7 @@ function dataURLToBlob(dataURL){
 }
 async function buildBackupPayload(){
   return {
-    app:"生活習慣ケアノート",version:66,exportedAt:new Date().toISOString(),
+    app:"生活習慣ケアノート",version:67,exportedAt:new Date().toISOString(),
     settings:loadSettings(),
     preferences:{
       visitFields:loadVisitFieldSettings(),
@@ -3205,13 +3297,12 @@ $("date").onchange=async()=>{
     try{await putItem(DAILY_STORE,draft);clearDraftSync(DAILY_DRAFT_KEY)}catch(e){}
   }
   dailyMeasureTemporaryFields.clear();
-  dailyMeasureShowAllTemporary=false;
   await loadDate(newDate);
 };
 $("saveBtn").onclick=()=>saveCurrent(false);
 $("newBtn").onclick=()=>{
   clearTimeout(dailyAutoSaveTimer);clearDraftSync(DAILY_DRAFT_KEY);
-  dailyMeasureTemporaryFields.clear();dailyMeasureShowAllTemporary=false;
+  dailyMeasureTemporaryFields.clear();
   currentBowelMovement=false;
   isLoadingDaily=true;setDailyForm({date:$("date").value||todayISO()});isLoadingDaily=false;
   applyDailyMeasureVisibility();
@@ -3249,39 +3340,16 @@ $("historyMonth").onchange=renderHistory;$("todayMonthBtn").onclick=()=>{$("hist
 $("dailyMeasureSettingsBtn").onclick=()=>{
   syncDailyMeasureSettingCheckboxes();
   $("dailyMeasureSettingsPanel").style.display=$("dailyMeasureSettingsPanel").style.display==="none"?"block":"none";
-  $("dailyMeasureTempPanel").style.display="none";
 };
 $("dailyMeasureCancelSettingsBtn").onclick=()=>{$("dailyMeasureSettingsPanel").style.display="none"};
 $("dailyMeasureSaveSettingsBtn").onclick=()=>{
   const selected=[...document.querySelectorAll(".daily-measure-perm-option:checked")].map(x=>x.value);
   saveDailyMeasureSettings(["weight",...selected]);
   dailyMeasureTemporaryFields=new Set([...dailyMeasureTemporaryFields].filter(k=>!selected.includes(k)));
-  dailyMeasureShowAllTemporary=false;
   applyDailyMeasureVisibility();
   $("dailyMeasureSettingsPanel").style.display="none";
   setSaveStatus("saveStatus","自宅測定の表示項目設定を保存しました。","ok");
 };
-$("dailyMeasureTempAddBtn").onclick=()=>{
-  renderDailyMeasureTempOptions();
-  $("dailyMeasureTempPanel").style.display=$("dailyMeasureTempPanel").style.display==="none"?"block":"none";
-  $("dailyMeasureSettingsPanel").style.display="none";
-};
-$("dailyMeasureCancelTempBtn").onclick=()=>{$("dailyMeasureTempPanel").style.display="none"};
-$("dailyMeasureApplyTempBtn").onclick=()=>{
-  document.querySelectorAll(".daily-measure-temp-option:checked").forEach(cb=>{
-    dailyMeasureTemporaryFields.add(cb.value)
-  });
-  dailyMeasureShowAllTemporary=false;
-  applyDailyMeasureVisibility();
-  $("dailyMeasureTempPanel").style.display="none";
-};
-$("dailyMeasureShowAllBtn").onclick=()=>{
-  dailyMeasureShowAllTemporary=true;
-  $("dailyMeasureSettingsPanel").style.display="none";
-  $("dailyMeasureTempPanel").style.display="none";
-  applyDailyMeasureVisibility();
-};
-$("dailyMeasureNormalBtn").onclick=()=>resetDailyMeasureTemporaryDisplay();
 
 // 外来記録：患者ごとの表示項目設定
 $("visitFieldSettingsBtn").onclick=()=>{
@@ -3321,6 +3389,19 @@ $("visitNormalViewBtn").onclick=()=>{
   resetVisitTemporaryDisplay();
 };
 
+
+// 体重計写真からの端末内OCR（対応端末のみ）
+document.querySelectorAll(".weight-ocr-btn").forEach(btn=>{
+  btn.onclick=()=>{
+    weightOcrTargetId=btn.dataset.target;
+    $("weightOcrInput").click()
+  }
+});
+$("weightOcrInput").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];
+  if(file)await handleWeightOcrFile(file);
+  e.target.value=""
+});
 
 // 写真拡大表示
 $("photoModalClose").onclick=closePhotoModal;

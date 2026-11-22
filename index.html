@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="生活習慣ケアノート">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>生活習慣ケアノート v66</title>
+<title>生活習慣ケアノート v67</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
   <div class="brand">
     <div class="logo"><img src="./icon-192.png" alt="生活習慣ケアノート アイコン"></div>
     <div>
-      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v66</span></h1>
+      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v67</span></h1>
       <div class="subtitle">体重・血糖・血圧・食事・外来経過をひとつに</div>
     </div>
   </div>
@@ -35,16 +35,13 @@
     </div>
     <h3>自宅測定</h3>
     <div class="daily-measure-summary">表示項目：<strong id="dailyMeasureSummary">体重・排便</strong></div>
-    <div class="row" style="margin-top:9px">
-      <button id="dailyMeasureSettingsBtn" class="secondary small" type="button">測定項目を設定</button>
-      <button id="dailyMeasureTempAddBtn" class="secondary small" type="button">＋ その他の記録を追加（体脂肪・筋肉量・血糖・血圧など）</button>
-      <button id="dailyMeasureShowAllBtn" class="ghost small" type="button">すべて表示</button>
-      <button id="dailyMeasureNormalBtn" class="ghost small" type="button">通常表示に戻す</button>
+    <div class="row daily-measure-picker-row" style="margin-top:9px">
+      <button id="dailyMeasureSettingsBtn" class="secondary daily-measure-picker-btn" type="button">＋ 測定項目を追加・変更（体脂肪・筋肉量・血糖・血圧）</button>
     </div>
 
     <div id="dailyMeasureSettingsPanel" class="field-picker" style="display:none">
-      <strong>普段表示する測定項目</strong>
-      <div class="note">体重と排便ありは常に表示します。体脂肪率・筋肉量・血糖自己測定・血圧を普段の入力項目に追加できます。この設定は端末内に保存されます。</div>
+      <strong>表示する測定項目を選ぶ</strong>
+      <div class="note">体重と排便ありは常に表示します。普段測定する項目にチェックを入れてください。選んだ項目は次回以降も表示され、この端末内に保存されます。</div>
       <div class="field-picker-grid">
         <label class="field-picker-option"><input type="checkbox" checked disabled>体重（常に表示）</label>
         <label class="field-picker-option"><input type="checkbox" checked disabled>排便あり（常に表示）</label>
@@ -59,21 +56,22 @@
       </div>
     </div>
 
-    <div id="dailyMeasureTempPanel" class="field-picker" style="display:none">
-      <strong>その他の記録を追加（今回のみ）</strong>
-      <div class="note">体脂肪率・筋肉量・血糖自己測定・血圧を、この日の入力画面だけに追加できます。普段の表示設定は変更しません。</div>
-      <div class="field-picker-grid" id="dailyMeasureTempOptions"></div>
-      <div class="row" style="margin-top:9px">
-        <button id="dailyMeasureApplyTempBtn" type="button" class="small">選択した項目を追加</button>
-        <button id="dailyMeasureCancelTempBtn" type="button" class="secondary small">閉じる</button>
-      </div>
-    </div>
 
     <div data-daily-measure-field="weight">
       <div class="grid2" style="margin-top:10px">
-        <div><label for="weightMorning">朝の体重 (kg)</label><input type="number" id="weightMorning" inputmode="decimal" min="20" max="400" step="0.1" placeholder="例：82.4"></div>
-        <div><label for="weightEvening">夜の体重 (kg)</label><input type="number" id="weightEvening" inputmode="decimal" min="20" max="400" step="0.1" placeholder="例：83.1"></div>
+        <div class="weight-entry-box">
+          <label for="weightMorning">朝の体重 (kg)</label>
+          <input type="number" id="weightMorning" inputmode="decimal" min="20" max="400" step="0.1" placeholder="例：82.4">
+          <button type="button" class="secondary small weight-ocr-btn" data-target="weightMorning">📷 写真から入力</button>
+        </div>
+        <div class="weight-entry-box">
+          <label for="weightEvening">夜の体重 (kg)</label>
+          <input type="number" id="weightEvening" inputmode="decimal" min="20" max="400" step="0.1" placeholder="例：83.1">
+          <button type="button" class="secondary small weight-ocr-btn" data-target="weightEvening">📷 写真から入力</button>
+        </div>
       </div>
+      <input type="file" id="weightOcrInput" accept="image/*" hidden>
+      <div id="weightOcrStatus" class="note weight-ocr-status">体重計の表示が大きく写った写真ほど読み取りやすくなります。写真は外部送信せず、認識後に保存しません。</div>
     </div>
     <div data-daily-measure-field="bodyFat" class="daily-measure-hidden" style="margin-top:10px">
       <div class="section-label">体脂肪率 (%)</div>
@@ -1182,7 +1180,7 @@
     <div class="privacy">
       <strong>このアプリの記録は端末内に保存されます。</strong><br>
       患者さんの記録を病院・GitHub・外部解析サービスへ自動送信する機能はありません。
-      v66では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
+      v67では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
       外部へのJavaScript通信・外部スクリプト実行を制限しています。
     </div>
     <div class="note" style="margin-top:8px">
