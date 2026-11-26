@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="生活習慣ケアノート">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>生活習慣ケアノート v67</title>
+<title>生活習慣ケアノート v68</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
   <div class="brand">
     <div class="logo"><img src="./icon-192.png" alt="生活習慣ケアノート アイコン"></div>
     <div>
-      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v67</span></h1>
+      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v68</span></h1>
       <div class="subtitle">体重・血糖・血圧・食事・外来経過をひとつに</div>
     </div>
   </div>
@@ -1180,7 +1180,7 @@
     <div class="privacy">
       <strong>このアプリの記録は端末内に保存されます。</strong><br>
       患者さんの記録を病院・GitHub・外部解析サービスへ自動送信する機能はありません。
-      v67では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
+      v68では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
       外部へのJavaScript通信・外部スクリプト実行を制限しています。
     </div>
     <div class="note" style="margin-top:8px">
@@ -1337,7 +1337,7 @@
       <button id="photoEditorClose" type="button" class="secondary small">キャンセル</button>
     </div>
 
-    <div class="photo-editor-help"><strong>PowerPointのトリミングに近い操作です。</strong> 最初はトリミング枠が写真の上下左右いっぱいに表示されます。枠の上下左右の太いハンドルを押したまま動かすと、その方向だけ切り抜き範囲を変更できます。四隅は縦横を同時に変更できます。枠の内側をドラッグすると写真の位置を動かせます。</div>
+    <div class="photo-editor-help"><strong>PowerPointのトリミングに近い操作です。</strong> 最初はトリミング枠が写真の上下左右いっぱいに表示されます。枠の上下左右の太いハンドルを押したまま動かすと、その方向だけ切り抜き範囲を変更できます。四隅は縦横を同時に変更できます。枠の内側をドラッグすると写真の位置を動かせます。90°回転に加えて、スライダーや角度入力で自由な角度にも回転できます。</div>
 
     <div class="photo-editor-stage">
       <canvas id="photoEditorCanvas" width="720" height="540" aria-label="四辺と四隅をドラッグできる写真トリミング編集"></canvas>
@@ -1347,7 +1347,19 @@
       <div class="photo-editor-row">
         <button id="photoRotateLeft" type="button" class="secondary small">↶ 左90°</button>
         <button id="photoRotateRight" type="button" class="secondary small">↷ 右90°</button>
+        <button id="photoRotateZero" type="button" class="ghost small">回転を0°に戻す</button>
         <button id="photoEditorReset" type="button" class="ghost small">全体に戻す</button>
+      </div>
+
+      <div class="photo-editor-rotate">
+        <label for="photoEditorRotateRange">自由回転 <span id="photoEditorRotateValue" class="photo-editor-rotate-value">0.0°</span></label>
+        <div class="photo-editor-rotate-controls">
+          <input id="photoEditorRotateRange" type="range" min="-180" max="180" step="0.1" value="0">
+          <div class="photo-editor-rotate-number-wrap">
+            <input id="photoEditorRotateNumber" type="number" min="-180" max="180" step="0.1" value="0" inputmode="decimal" aria-label="回転角度（度）">
+            <span>°</span>
+          </div>
+        </div>
       </div>
 
       <div class="photo-editor-zoom">

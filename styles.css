@@ -789,3 +789,17 @@ body.photo-editor-open{overflow:hidden}
 .weight-ocr-status{margin-top:7px;line-height:1.55}
 .weight-ocr-status.ok{color:#2f6f65;font-weight:700}
 .weight-ocr-status.warn{color:#a56a16;font-weight:700}
+
+
+/* v68: 食事写真の自由回転 */
+.photo-editor-rotate label,.photo-editor-zoom label,.photo-editor-control-label{display:block}
+.photo-editor-rotate-value{font-size:12px;font-weight:900;color:#244f48;margin-left:6px}
+.photo-editor-rotate-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.photo-editor-rotate-controls input[type="range"]{padding:0;border:0;width:100%}
+.photo-editor-rotate-number-wrap{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px 10px;min-width:108px}
+.photo-editor-rotate-number-wrap input{border:0;padding:0;width:66px;text-align:right;font-weight:800;background:transparent}
+.photo-editor-rotate-number-wrap span{font-weight:800;color:#53635f}
+@media(max-width:620px){
+  .photo-editor-rotate-controls{grid-template-columns:1fr}
+  .photo-editor-rotate-number-wrap{justify-self:start}
+}

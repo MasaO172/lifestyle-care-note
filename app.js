@@ -369,10 +369,19 @@ async function compressMealPhoto(file){
 }
 
 /* 食事写真編集：保存済みBlobをCanvas上で回転・移動・拡大し、白枠内だけをJPEGとして上書きする */
+function photoEditorRotationNormalized(){
+  let angle=Number(photoEditorState.rotation)||0;
+  if(angle>180||angle<=-180)angle=((angle+180)%360+360)%360-180;
+  return angle
+}
+function photoEditorRotationRad(){
+  return photoEditorRotationNormalized()*Math.PI/180
+}
 function photoEditorRotatedSize(){
   const img=photoEditorState.img;if(!img)return {w:1,h:1};
   const w=img.naturalWidth||img.width||1,h=img.naturalHeight||img.height||1;
-  return Math.abs(photoEditorState.rotation)%180===90?{w:h,h:w}:{w,h}
+  const a=photoEditorRotationRad(),cos=Math.abs(Math.cos(a)),sin=Math.abs(Math.sin(a));
+  return {w:w*cos+h*sin,h:w*sin+h*cos}
 }
 function photoEditorStageRect(){
   const canvas=$("photoEditorCanvas");
@@ -496,6 +505,12 @@ function drawPhotoEditorCropHandles(ctx,crop){
   drawPhotoEditorHandleLine(ctx,x,my-L/2,x,my+L/2);
   drawPhotoEditorHandleLine(ctx,r,my-L/2,r,my+L/2)
 }
+function updatePhotoEditorRotationUi(){
+  const angle=Math.round(photoEditorRotationNormalized()*10)/10;
+  if($("photoEditorRotateRange"))$("photoEditorRotateRange").value=String(angle);
+  if($("photoEditorRotateNumber"))$("photoEditorRotateNumber").value=String(angle);
+  if($("photoEditorRotateValue"))$("photoEditorRotateValue").textContent=`${angle.toFixed(1)}°`;
+}
 function renderPhotoEditor(){
   const canvas=$("photoEditorCanvas"),img=photoEditorState.img;if(!canvas||!img)return;
   clampPhotoEditorView();
@@ -530,7 +545,8 @@ function renderPhotoEditor(){
   }
   drawPhotoEditorCropHandles(ctx,crop);
 
-  if($("photoEditorZoom"))$("photoEditorZoom").value=String(photoEditorState.zoom)
+  if($("photoEditorZoom"))$("photoEditorZoom").value=String(photoEditorState.zoom);
+  updatePhotoEditorRotationUi()
 }
 function resetPhotoEditorView(){
   photoEditorState.rotation=0;
@@ -570,13 +586,17 @@ function closePhotoEditor(){
   photoEditorState.interaction=null;photoEditorState.activeHandle=null;photoEditorState.startPoint=null;photoEditorState.startCrop=null;
   $("photoEditorStatus").textContent=""
 }
-function rotatePhotoEditor(delta){
+function setPhotoEditorRotation(angle,{resetCrop=false}={}){
   if(!photoEditorState.img)return;
-  photoEditorState.rotation=(photoEditorState.rotation+delta+360)%360;
-  photoEditorState.zoom=1;photoEditorState.offsetX=0;photoEditorState.offsetY=0;
-  // 回転後は写真の縦横が入れ替わるため、枠を新しい写真端いっぱいに合わせ直す。
-  initPhotoEditorCrop();
+  let next=Number(angle);
+  if(!Number.isFinite(next))next=0;
+  photoEditorState.rotation=((next+180)%360+360)%360-180;
+  if(resetCrop||!photoEditorState.crop)initPhotoEditorCrop();
+  else clampPhotoEditorCrop();
   renderPhotoEditor()
+}
+function rotatePhotoEditor(delta){
+  setPhotoEditorRotation((Number(photoEditorState.rotation)||0)+delta,{resetCrop:false})
 }
 function photoEditorCanvasPoint(e){
   const canvas=$("photoEditorCanvas"),r=canvas.getBoundingClientRect();
@@ -2881,7 +2901,7 @@ function dataURLToBlob(dataURL){
 }
 async function buildBackupPayload(){
   return {
-    app:"生活習慣ケアノート",version:67,exportedAt:new Date().toISOString(),
+    app:"生活習慣ケアノート",version:68,exportedAt:new Date().toISOString(),
     settings:loadSettings(),
     preferences:{
       visitFields:loadVisitFieldSettings(),
@@ -3412,12 +3432,24 @@ $("photoEditorClose").onclick=closePhotoEditor;
 $("photoEditorCancelBottom").onclick=closePhotoEditor;
 $("photoRotateLeft").onclick=()=>rotatePhotoEditor(-90);
 $("photoRotateRight").onclick=()=>rotatePhotoEditor(90);
+$("photoRotateZero").onclick=()=>setPhotoEditorRotation(0,{resetCrop:false});
 $("photoEditorReset").onclick=resetPhotoEditorView;
 $("photoEditorSave").onclick=savePhotoEditor;
 $("photoEditorZoom").addEventListener("input",e=>{
   photoEditorState.zoom=Number(e.target.value)||1;
   clampPhotoEditorCrop();
   renderPhotoEditor()
+});
+$("photoEditorRotateRange").addEventListener("input",e=>{
+  setPhotoEditorRotation(e.target.value,{resetCrop:false})
+});
+$("photoEditorRotateNumber").addEventListener("input",e=>{
+  const v=Number(e.target.value);
+  if(Number.isFinite(v))setPhotoEditorRotation(v,{resetCrop:false})
+});
+$("photoEditorRotateNumber").addEventListener("change",e=>{
+  const v=Number(e.target.value);
+  setPhotoEditorRotation(Number.isFinite(v)?v:0,{resetCrop:false})
 });
 document.querySelectorAll("#photoEditorAspectButtons button").forEach(b=>b.onclick=()=>{
   applyPhotoEditorCropPreset(b.dataset.aspect||"original");
