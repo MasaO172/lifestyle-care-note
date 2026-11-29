@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="生活習慣ケアノート">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>生活習慣ケアノート v68</title>
+<title>生活習慣ケアノート v69</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
   <div class="brand">
     <div class="logo"><img src="./icon-192.png" alt="生活習慣ケアノート アイコン"></div>
     <div>
-      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v68</span></h1>
+      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v69</span></h1>
       <div class="subtitle">体重・血糖・血圧・食事・外来経過をひとつに</div>
     </div>
   </div>
@@ -1077,33 +1077,17 @@
 
 
 <section id="view-review" class="view">
-  <div class="card">
-    <h2>過去30日の食事レビュー</h2>
-    <p class="note">AIによる評価は行いません。過去30日間に保存された食事写真から、栄養指導で振り返りたい食事を人が選びます。1回の食事に複数写真がある場合は、まとめて1食として扱います。</p>
-
-    <div class="meal-review-selected">
-      <div class="review-selected-card good">
-        <div class="review-selected-title">◎ 良い食事の例</div>
-        <div id="reviewGoodSelected" class="review-empty">まだ選択されていません。</div>
-      </div>
-      <div class="review-selected-card improve">
-        <div class="review-selected-title">△ 改善を考える食事の例</div>
-        <div id="reviewImproveSelected" class="review-empty">まだ選択されていません。</div>
-      </div>
+  <div class="card meal-history-filter">
+    <h2>食事歴</h2>
+    <p class="note">日付ごとに朝食・昼食・夕食・間食の記録を新しい順に表示します。写真をタップすると拡大できます。</p>
+    <div class="grid2">
+      <div><label for="mealHistoryMonth">表示する期間</label><select id="mealHistoryMonth"><option value="">すべての期間</option></select></div>
+      <div class="meal-history-refresh"><button id="refreshMealHistoryBtn" class="secondary" type="button">更新</button></div>
     </div>
-
-    <div class="row" style="margin-top:12px">
-      <button id="refreshMealReviewBtn" class="secondary small" type="button">写真一覧を更新</button>
-      <button id="clearMealReviewBtn" class="ghost small" type="button">選択を解除</button>
-    </div>
-    <div id="mealReviewStatus" class="status"></div>
+    <div id="mealHistoryStatus" class="status" aria-live="polite"></div>
   </div>
-
-  <div class="card">
-    <h2>写真のある食事一覧</h2>
-    <p class="note">直近30日を新しい順に表示します。「良い食事の例」「改善を考える食事の例」をそれぞれ1食ずつ選択できます。選択は端末内に保存されます。</p>
-    <div id="mealReviewList" class="review-list"></div>
-  </div>
+  <div id="mealHistoryList" class="meal-history-list"></div>
+  <button id="mealHistoryMore" class="secondary meal-history-more" type="button" hidden>以前の食事歴をさらに表示</button>
 </section>
 
 <section id="view-history" class="view">
@@ -1126,7 +1110,7 @@
       <div><button id="openAppManualBtn" type="button" class="secondary">生活習慣ケアノート利用マニュアルを開く</button></div>
     </div>
     <div class="note" style="margin-top:8px">端末利用マニュアル：iPhone / iPad のSafari・Chrome、AndroidのChrome、MacのSafari、Windows / MacのChromeでの利用、ホーム画面・Dock・Webアプリへの追加、バックアップ・更新時の注意など。</div>
-    <div class="note" style="margin-top:4px">ツール利用マニュアル：最初に設定、画面構成と基本操作を説明した後、下部タブの順に「記録 → グラフ → 外来 → 眼科 → 基礎知識 → レビュー → 履歴」を図入りで詳しく説明します。</div>
+    <div class="note" style="margin-top:4px">ツール利用マニュアル：最初に設定、画面構成と基本操作を説明した後、下部タブの順に「記録 → グラフ → 外来 → 眼科 → 基礎知識 → レビュー → 履歴」を図入りで詳しく説明します（旧版のマニュアルでは現在の「食事歴」が「レビュー」と表記されています）。</div>
   </div>
 
   <div class="card">
@@ -1148,15 +1132,15 @@
 
   <div class="card">
     <h2>食事写真の保存設定</h2>
-    <p class="note">食事写真は1食最大6枚まで端末内のIndexedDBに保存し、各写真を長辺1280px以下・JPEGで圧縮します。初期設定では365日を超えた写真を自動削除します。文字・体重・外来記録は削除しません。</p>
+    <p class="note">食事写真は1食最大6枚まで端末内のIndexedDBに保存し、各写真を長辺1280px以下・JPEGで圧縮します。初期設定は「削除しない」です。90日・180日・365日を選ぶと、その期間を過ぎた写真だけを自動削除します。文字・体重・外来記録は削除しません。写真を長期間残す場合は、写真を含むバックアップを定期的に保存してください。</p>
     <div class="grid2">
       <div>
         <label for="photoRetention">写真の保存期間</label>
         <select id="photoRetention">
           <option value="90">90日</option>
           <option value="180">180日</option>
-          <option value="365" selected>365日</option>
-          <option value="never">削除しない</option>
+          <option value="365">365日</option>
+          <option value="never" selected>削除しない</option>
         </select>
       </div>
       <div style="align-self:end"><button id="savePhotoSettingsBtn" type="button">写真設定を保存</button></div>
@@ -1180,7 +1164,7 @@
     <div class="privacy">
       <strong>このアプリの記録は端末内に保存されます。</strong><br>
       患者さんの記録を病院・GitHub・外部解析サービスへ自動送信する機能はありません。
-      v68では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
+      v69では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
       外部へのJavaScript通信・外部スクリプト実行を制限しています。
     </div>
     <div class="note" style="margin-top:8px">
@@ -1430,7 +1414,7 @@
   <button data-view="outpatient">🏥<br>外来</button>
   <button data-view="eye">👁️<br>眼科</button>
   <button data-view="learn">📘<br>基礎知識</button>
-  <button data-view="review">🍽️<br>レビュー</button>
+  <button data-view="review">🍽️<br>食事歴</button>
   <button data-view="history">📅<br>履歴</button>
   <button data-view="settings">⚙️<br>設定</button>
 </nav>

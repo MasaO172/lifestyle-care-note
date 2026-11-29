@@ -803,3 +803,23 @@ body.photo-editor-open{overflow:hidden}
   .photo-editor-rotate-controls{grid-template-columns:1fr}
   .photo-editor-rotate-number-wrap{justify-self:start}
 }
+
+/* v69: 食事歴 */
+.meal-history-list{display:grid;gap:14px;margin:0 0 12px}
+.meal-history-day{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0}
+.meal-history-date{margin:0;padding:13px 15px;background:#e6f1ed;color:#285d54;font-size:17px;font-weight:850;border-bottom:1px solid var(--line)}
+.meal-history-meal{padding:12px 14px;border-bottom:1px solid var(--line)}
+.meal-history-meal:last-child{border-bottom:0}
+.meal-history-meal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.meal-history-meal-head h4{font-size:16px;color:#294d44;margin:0;font-weight:850}
+.meal-history-count{font-size:12px;color:#53635f;font-weight:700}
+.meal-history-text{font-size:15px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;color:#263a35;margin:6px 0}
+.meal-history-empty{font-size:13px;color:#687673;margin:3px 0;line-height:1.5}
+.meal-history-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.meal-history-photo{padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;width:100%;background:#f1f4f3;cursor:zoom-in;min-width:0}
+.meal-history-photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#eef3f1}
+.meal-history-photo:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.meal-history-refresh{align-self:end}
+.meal-history-more{width:100%;font-size:15px;padding:12px;margin-bottom:12px}
+.meal-history-more[hidden]{display:none!important}
+@media(max-width:620px){.meal-history-photos{grid-template-columns:repeat(2,minmax(0,1fr))}.meal-history-date{padding:12px}.meal-history-meal{padding:11px 12px}}

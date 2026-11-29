@@ -11,12 +11,12 @@ const WEIGHT_REWARD_TIME_KEY="weightControlWeightRewardTimeV25";
 let selectedWeightReductionMethod=localStorage.getItem(WEIGHT_REDUCTION_METHOD_KEY)||"latest";
 let selectedRewardTime=localStorage.getItem(WEIGHT_REWARD_TIME_KEY)||"morning";
 const PHOTO_RETENTION_KEY="weightControlPhotoRetentionV12";
-const DEFAULT_PHOTO_RETENTION="365";
+const DEFAULT_PHOTO_RETENTION="never";
 const MEALS=["breakfast","lunch","dinner","snack"];
 const MEAL_LABELS={breakfast:"朝食",lunch:"昼食",dinner:"夕食",snack:"間食"};
 const MAX_PHOTOS_PER_MEAL=6;
 const MEAL_REVIEW_SELECTION_KEY="weightControlMealReviewSelectionsV14";
-const MEAL_REVIEW_DAYS=30;
+const MEAL_HISTORY_PAGE_SIZE=7;
 const photoObjectUrls=new Map();
 const photoEditorState={
   rec:null,img:null,rotation:0,zoom:1,offsetX:0,offsetY:0,crop:null,
@@ -893,7 +893,7 @@ function getPhotoRetention(){try{return localStorage.getItem(PHOTO_RETENTION_KEY
 function setPhotoRetention(v){try{localStorage.setItem(PHOTO_RETENTION_KEY,v)}catch(e){}}
 async function cleanupExpiredPhotos(showStatus=true){
   if(!photoStorageAvailable())return 0;
-  const retention=getPhotoRetention();if(retention==="never")return 0;
+  const retention=getPhotoRetention();if(retention==="never"){if(showStatus)setSaveStatus("photoSettingsStatus","写真の保存期間は「削除しない」です。","ok");return 0}
   const days=Number(retention);if(!Number.isFinite(days)||days<=0)return 0;
   const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-days);
   const cutoffISO=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,"0")}-${String(cutoff.getDate()).padStart(2,"0")}`;
@@ -956,7 +956,7 @@ async function renderHistoryPhotos(date,container){
 
 
 
-/* 過去30日の食事レビュー（AI評価なし） */
+/* 旧レビュー選択設定：過去のバックアップとの互換性のため保持 */
 function loadMealReviewSelections(){
   try{
     const x=JSON.parse(localStorage.getItem(MEAL_REVIEW_SELECTION_KEY)||"null");
@@ -967,126 +967,105 @@ function loadMealReviewSelections(){
 function saveMealReviewSelections(x){
   try{localStorage.setItem(MEAL_REVIEW_SELECTION_KEY,JSON.stringify({good:x.good||null,improve:x.improve||null}))}catch(e){}
 }
-function mealReviewKey(x){return x&&x.date&&x.meal?`${x.date}|${x.meal}`:""}
-function reviewCutoffISO(){
-  const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(MEAL_REVIEW_DAYS-1));
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`
-}
-function mealTextFromRecord(rec,meal){
-  if(!rec)return "";
-  return String(rec[meal]||"").trim()
-}
-async function getMealReviewGroups(){
-  if(!photoStorageAvailable())return [];
-  const cutoff=reviewCutoffISO(),today=todayISO(),photos=await getAllMealPhotos();
-  const recent=photos.filter(p=>p.date>=cutoff&&p.date<=today);
-  const map=new Map();
-  recent.forEach(p=>{
-    const key=`${p.date}|${p.meal}`;
-    if(!map.has(key))map.set(key,{date:p.date,meal:p.meal,photos:[]});
-    map.get(key).photos.push(p)
-  });
-  const daily=await getAll(DAILY_STORE),dailyMap=new Map(daily.map(r=>[r.date,r]));
-  const mealOrder=new Map(MEALS.map((m,i)=>[m,i]));
-  const groups=[...map.values()];
-  groups.forEach(g=>{
-    g.photos.sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||""))||String(a.id).localeCompare(String(b.id)));
-    g.text=mealTextFromRecord(dailyMap.get(g.date),g.meal)
-  });
-  groups.sort((a,b)=>b.date.localeCompare(a.date)||(mealOrder.get(a.meal)??99)-(mealOrder.get(b.meal)??99));
-  return groups
-}
-function clearReviewObjectUrls(){revokePhotoUrlsPrefix("review:");revokePhotoUrlsPrefix("reviewSelected:")}
-function reviewPhotoImg(rec,key,caption){
-  const img=document.createElement("img"),u=URL.createObjectURL(rec.blob);
-  photoObjectUrls.set(key,u);img.src=u;img.alt=caption;img.onclick=()=>openPhotoModal(rec.blob,caption);return img
-}
-function renderSelectedMeal(container,kind,selected,group){
-  container.className="";
-  container.innerHTML="";
-  if(!selected||!group){
-    container.className="review-empty";
-    container.textContent=selected?"選択した食事が30日の範囲外、または写真が削除されています。":"まだ選択されていません。";
-    return
-  }
-  const title=document.createElement("div");title.className="review-meal-date";
-  title.textContent=`${group.date}　${MEAL_LABELS[group.meal]}`;
-  container.appendChild(title);
-  if(group.text){
-    const t=document.createElement("div");t.className="review-meal-text";t.textContent=group.text;container.appendChild(t)
-  }
-  const photos=document.createElement("div");photos.className="review-selected-photos";
-  group.photos.forEach((p,i)=>photos.appendChild(reviewPhotoImg(p,`reviewSelected:${kind}:${p.id}`,`${group.date} ${MEAL_LABELS[group.meal]} 写真${i+1}/${group.photos.length}`)));
-  container.appendChild(photos);
-  const note=document.createElement("div");note.className="review-note";
-  note.textContent=`写真 ${group.photos.length}枚`;
-  container.appendChild(note);
-  const clear=document.createElement("button");clear.type="button";clear.className="ghost small";clear.style.marginTop="7px";
-  clear.textContent="この選択を解除";
-  clear.onclick=async()=>{
-    const s=loadMealReviewSelections();s[kind]=null;saveMealReviewSelections(s);await renderMealReview()
+/* 食事歴：日常記録と食事写真を日付・食事別に統合する。DBの変更なし。 */
+let mealHistoryDays=[],mealHistoryShown=0,mealHistoryRequest=0;
+function collectMealHistoryDays(daily,photos){
+  const byDate=new Map();
+  const ensure=date=>{
+    if(!byDate.has(date))byDate.set(date,{date,meals:Object.fromEntries(MEALS.map(meal=>[meal,{text:"",photos:[]}]))});
+    return byDate.get(date)
   };
-  container.appendChild(clear)
+  const validDate=date=>typeof date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(date);
+  for(const rec of daily){
+    if(!validDate(rec.date))continue;
+    for(const meal of MEALS){
+      const text=String(rec[meal]??"").trim();
+      if(text)ensure(rec.date).meals[meal].text=text
+    }
+  }
+  for(const photo of photos){
+    if(!validDate(photo.date)||!MEALS.includes(photo.meal)||!(photo.blob instanceof Blob))continue;
+    ensure(photo.date).meals[photo.meal].photos.push(photo)
+  }
+  const days=[...byDate.values()].sort((a,b)=>b.date.localeCompare(a.date));
+  for(const day of days)for(const meal of MEALS)day.meals[meal].photos.sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||""))||String(a.id).localeCompare(String(b.id)));
+  return days
 }
-async function selectReviewMeal(kind,date,meal){
-  const s=loadMealReviewSelections(),chosen={date,meal};
-  if(kind==="good"){
-    s.good=chosen;
-    if(mealReviewKey(s.improve)===mealReviewKey(chosen))s.improve=null
-  }else{
-    s.improve=chosen;
-    if(mealReviewKey(s.good)===mealReviewKey(chosen))s.good=null
-  }
-  saveMealReviewSelections(s);
-  setSaveStatus("mealReviewStatus",kind==="good"?"「良い食事の例」を選択しました。":"「改善を考える食事の例」を選択しました。","ok");
-  await renderMealReview()
+function clearMealHistory(){
+  mealHistoryRequest++;
+  revokePhotoUrlsPrefix("mealHistory:");
+  mealHistoryDays=[];mealHistoryShown=0;
+  $("mealHistoryList").replaceChildren();
+  $("mealHistoryMore").hidden=true
 }
-async function renderMealReview(){
-  const list=$("mealReviewList");
-  clearReviewObjectUrls();
-  if(!photoStorageAvailable()){
-    $("reviewGoodSelected").className="review-empty";$("reviewGoodSelected").textContent="この閲覧環境では写真を読み込めません。";
-    $("reviewImproveSelected").className="review-empty";$("reviewImproveSelected").textContent="この閲覧環境では写真を読み込めません。";
-    list.innerHTML='<div class="review-empty">食事写真のレビューはSafari/PWAなど、写真保存用IndexedDBを利用できる環境で使用してください。</div>';
-    return
+function mealHistoryDateLabel(date){
+  const d=parseLocalDate(date),week=["日","月","火","水","木","金","土"][d.getDay()];
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${week}）`
+}
+function mealHistoryNode(tag,cls,text){
+  const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el
+}
+function renderMealHistoryDay(day){
+  const card=mealHistoryNode("article","meal-history-day");
+  card.appendChild(mealHistoryNode("h3","meal-history-date",mealHistoryDateLabel(day.date)));
+  const labels={breakfast:"☀ 朝食",lunch:"昼食",dinner:"夕食",snack:"間食"};
+  for(const meal of MEALS){
+    const g=day.meals[meal],section=mealHistoryNode("section","meal-history-meal");
+    const head=mealHistoryNode("div","meal-history-meal-head");
+    head.appendChild(mealHistoryNode("h4","",labels[meal]));
+    if(g.photos.length)head.appendChild(mealHistoryNode("span","meal-history-count",`写真 ${g.photos.length}枚`));
+    section.appendChild(head);
+    if(g.text)section.appendChild(mealHistoryNode("div","meal-history-text",g.text));
+    if(!g.text&&!g.photos.length)section.appendChild(mealHistoryNode("div","meal-history-empty","記録なし"));
+    if(g.photos.length){
+      const grid=mealHistoryNode("div","meal-history-photos");
+      g.photos.forEach((photo,i)=>{
+        const caption=`${day.date} ${MEAL_LABELS[meal]} 写真${i+1}/${g.photos.length}`;
+        const button=mealHistoryNode("button","meal-history-photo");button.type="button";button.setAttribute("aria-label",caption+"を拡大");
+        const img=document.createElement("img"),url=URL.createObjectURL(photo.blob);
+        photoObjectUrls.set(`mealHistory:${day.date}:${meal}:${i}`,url);
+        img.src=url;img.alt=caption;img.loading="lazy";img.decoding="async";
+        button.appendChild(img);button.onclick=()=>openPhotoModal(photo.blob,caption);grid.appendChild(button)
+      });
+      section.appendChild(grid)
+    }
+    card.appendChild(section)
   }
-  const groups=await getMealReviewGroups(),byKey=new Map(groups.map(g=>[`${g.date}|${g.meal}`,g])),sel=loadMealReviewSelections();
-  renderSelectedMeal($("reviewGoodSelected"),"good",sel.good,byKey.get(mealReviewKey(sel.good)));
-  renderSelectedMeal($("reviewImproveSelected"),"improve",sel.improve,byKey.get(mealReviewKey(sel.improve)));
-
-  list.innerHTML="";
-  if(!groups.length){
-    list.innerHTML='<div class="review-empty">過去30日間に食事写真がありません。</div>';
-    $("mealReviewStatus").textContent=`対象期間：${reviewCutoffISO()} ～ ${todayISO()}`;
-    return
+  return card
+}
+function appendMealHistoryPage(){
+  const month=$("mealHistoryMonth").value,rows=mealHistoryDays.filter(d=>!month||d.date.startsWith(month+"-")),list=$("mealHistoryList");
+  if(!rows.length){
+    list.replaceChildren(mealHistoryNode("p","meal-history-empty","食事の記録がありません。"));
+    $("mealHistoryStatus").textContent="0日分";
+    $("mealHistoryMore").hidden=true;return
   }
-  const goodKey=mealReviewKey(sel.good),improveKey=mealReviewKey(sel.improve);
-  groups.forEach(group=>{
-    const key=`${group.date}|${group.meal}`,card=document.createElement("div");
-    card.className="review-meal-card"+(key===goodKey?" is-good":"")+(key===improveKey?" is-improve":"");
-    const head=document.createElement("div");head.className="review-meal-head";
-    const d=document.createElement("div");d.className="review-meal-date";d.textContent=`${group.date}　${MEAL_LABELS[group.meal]}`;
-    const n=document.createElement("span");n.className="badge";n.textContent=`写真${group.photos.length}枚`;
-    head.append(d,n);card.appendChild(head);
-    if(group.text){const t=document.createElement("div");t.className="review-meal-text";t.textContent=group.text;card.appendChild(t)}
-    const thumbs=document.createElement("div");thumbs.className="review-thumbs";
-    group.photos.slice(0,3).forEach((p,i)=>{
-      const wrap=document.createElement("div");wrap.className="review-thumb";
-      wrap.appendChild(reviewPhotoImg(p,`review:${key}:${p.id}`,`${group.date} ${MEAL_LABELS[group.meal]} 写真${i+1}/${group.photos.length}`));
-      if(i===2&&group.photos.length>3){const more=document.createElement("span");more.className="review-more";more.textContent=`+${group.photos.length-3}`;wrap.appendChild(more)}
-      thumbs.appendChild(wrap)
-    });
-    card.appendChild(thumbs);
-    const actions=document.createElement("div");actions.className="review-actions";
-    const good=document.createElement("button");good.type="button";good.className="review-good-btn";
-    good.textContent=key===goodKey?"◎ 良い食事に選択中":"◎ 良い食事の例";
-    good.onclick=()=>selectReviewMeal("good",group.date,group.meal);
-    const improve=document.createElement("button");improve.type="button";improve.className="review-improve-btn";
-    improve.textContent=key===improveKey?"△ 改善例に選択中":"△ 改善を考える食事";
-    improve.onclick=()=>selectReviewMeal("improve",group.date,group.meal);
-    actions.append(good,improve);card.appendChild(actions);list.appendChild(card)
-  });
-  $("mealReviewStatus").textContent=`対象期間：${reviewCutoffISO()} ～ ${todayISO()}　写真のある食事 ${groups.length}食`;
+  for(const day of rows.slice(mealHistoryShown,mealHistoryShown+MEAL_HISTORY_PAGE_SIZE))list.appendChild(renderMealHistoryDay(day));
+  mealHistoryShown=Math.min(rows.length,mealHistoryShown+MEAL_HISTORY_PAGE_SIZE);
+  $("mealHistoryStatus").textContent=`${rows.length}日分の記録（${mealHistoryShown}日分を表示中）`;
+  $("mealHistoryMore").hidden=mealHistoryShown>=rows.length
+}
+function resetMealHistoryPage(){
+  revokePhotoUrlsPrefix("mealHistory:");mealHistoryShown=0;$("mealHistoryList").replaceChildren();appendMealHistoryPage()
+}
+async function renderMealHistory(){
+  const token=++mealHistoryRequest,monthSelect=$("mealHistoryMonth"),previous=monthSelect.value;
+  mealHistoryDays=[];mealHistoryShown=0;monthSelect.disabled=true;
+  revokePhotoUrlsPrefix("mealHistory:");$("mealHistoryList").replaceChildren();$("mealHistoryMore").hidden=true;
+  $("mealHistoryStatus").textContent="食事の記録を読み込んでいます…";
+  try{
+    const [daily,photos]=await Promise.all([getAll(DAILY_STORE),getAllMealPhotos()]);
+    if(token!==mealHistoryRequest||!$("view-review").classList.contains("active"))return;
+    mealHistoryDays=collectMealHistoryDays(daily,photos);
+    const months=[...new Set(mealHistoryDays.map(day=>day.date.slice(0,7)))];
+    monthSelect.replaceChildren(new Option("すべての期間",""));
+    for(const month of months){const [y,m]=month.split("-");monthSelect.add(new Option(`${y}年${Number(m)}月`,month))}
+    monthSelect.value=months.includes(previous)?previous:"";monthSelect.disabled=false;
+    resetMealHistoryPage();
+    if(!photoStorageAvailable())$("mealHistoryStatus").textContent+="（この環境では写真を表示できません）"
+  }catch(e){
+    if(token===mealHistoryRequest){monthSelect.disabled=false;$("mealHistoryStatus").textContent="食事の記録を読み込めませんでした。更新を押してください。"}
+  }
 }
 
 /* 日常記録：身体測定項目の表示設定 */
@@ -2901,7 +2880,7 @@ function dataURLToBlob(dataURL){
 }
 async function buildBackupPayload(){
   return {
-    app:"生活習慣ケアノート",version:68,exportedAt:new Date().toISOString(),
+    app:"生活習慣ケアノート",version:69,exportedAt:new Date().toISOString(),
     settings:loadSettings(),
     preferences:{
       visitFields:loadVisitFieldSettings(),
@@ -3224,21 +3203,17 @@ function showView(name){
   if(name==="chart"){drawHomeChart();drawSmbgChart();drawBpChart()}
   if(name==="outpatient"){renderMedicationManager();drawVisitCharts();renderVisits()}
   if(name==="eye")renderEyeRecords();
-  if(name==="review")renderMealReview();
+  if(name==="review")renderMealHistory();
+  else clearMealHistory();
   if(name==="history")renderHistory();
   if(name==="settings"){loadSettingsToForm();refreshBackupReminder();$("photoRetention").value=getPhotoRetention();refreshStorageUsage()}
 }
 
 /* イベント */
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showView(b.dataset.view));
-$("refreshMealReviewBtn").onclick=()=>renderMealReview();
-$("clearMealReviewBtn").onclick=async()=>{
-  if(confirm("「良い食事の例」と「改善を考える食事の例」の選択を解除しますか？")){
-    saveMealReviewSelections({good:null,improve:null});
-    setSaveStatus("mealReviewStatus","食事レビューの選択を解除しました。","ok");
-    await renderMealReview()
-  }
-};
+$("refreshMealHistoryBtn").onclick=renderMealHistory;
+$("mealHistoryMonth").addEventListener("change",resetMealHistoryPage);
+$("mealHistoryMore").onclick=appendMealHistoryPage;
 document.querySelectorAll("#chartModeButtons button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("#chartModeButtons button").forEach(x=>x.classList.remove("active"));
   b.classList.add("active");
@@ -3465,7 +3440,9 @@ MEALS.forEach(meal=>{
   });
 });
 $("savePhotoSettingsBtn").onclick=async()=>{
-  setPhotoRetention($("photoRetention").value);const n=await cleanupExpiredPhotos(false);await refreshStorageUsage();setSaveStatus("photoSettingsStatus",`写真の保存期間を保存しました。${n?` ${n}枚の期限切れ写真を削除しました。`:""}`,"ok")
+  const next=$("photoRetention").value;
+  if(next!=="never"&&next!==getPhotoRetention()&&!confirm(`${next}日を超えた食事写真は削除されます。保存期間を変更しますか？`)){$("photoRetention").value=getPhotoRetention();return}
+  setPhotoRetention(next);const n=await cleanupExpiredPhotos(false);await refreshStorageUsage();setSaveStatus("photoSettingsStatus",`写真の保存期間を保存しました。${n?` ${n}枚の期限切れ写真を削除しました。`:""}`,"ok")
 };
 $("cleanupPhotosBtn").onclick=async()=>{await cleanupExpiredPhotos(true);await refreshStorageUsage()};
 $("deleteAllPhotosBtn").onclick=async()=>{if(confirm("食事写真をすべて削除しますか？\n体重・文字の食事記録・外来記録は削除されません。")){const dates=[...new Set((await getAllMealPhotos()).map(p=>p.date))];await clearMealPhotos();for(const date of dates)await syncDailyRecordPhotoMarker(date);await loadMealPhotosForDate($("date").value);await refreshStorageUsage();setSaveStatus("photoSettingsStatus","食事写真をすべて削除しました。","ok")}};
