@@ -1666,7 +1666,43 @@ function renderRewardMedals(unlocked){
   }
 }
 function rewardTimeLabel(t){return t==="evening"?"夜":"朝"}
-async function refreshWeightReward(){
+const pendingRewardAwards=new Map();
+function updateRewardShortcut(progress){
+  $("rewardShortcutCount").textContent=progress.morning||progress.evening
+    ?`獲得済み：朝 ${progress.morning}枚 ／ 夜 ${progress.evening}枚`
+    :"開始時BMI 25以上の方が対象";
+}
+function newlyEarnedRewardLevel(stats,height,previous){
+  if(!Number.isFinite(height)||height<=0||!stats||!stats.canCompare||stats.current===null||!Number.isFinite(stats.pct))return previous;
+  const area=(height/100)**2;
+  if(stats.first.w/area<25||stats.current/area<18.5)return previous;
+  return Math.max(previous,Math.max(0,Math.min(30,Math.floor(-stats.pct+1e-9))))
+}
+function showRewardCelebration(awards){
+  if(!awards.length)return;
+  for(const award of awards){
+    const previous=pendingRewardAwards.get(award.time);
+    pendingRewardAwards.set(award.time,{...award,from:previous?Math.min(previous.from,award.from):award.from})
+  }
+  const box=$("rewardCelebrationMessage");box.replaceChildren();
+  for(const award of pendingRewardAwards.values()){
+    const row=document.createElement("div");row.className="reward-celebration-award";
+    const count=document.createElement("strong");count.textContent=`${rewardTimeLabel(award.time)}の体重：${award.to-award.from+1}枚獲得！`;
+    const levels=document.createElement("span");levels.textContent=`${award.from===award.to?award.to+"%":award.from+"〜"+award.to+"%"}のメダル（合計 ${award.to}枚）`;
+    row.append(count,levels);box.appendChild(row);
+    if(award.lowBMI){const caution=document.createElement("p");caution.className="reward-caution";caution.textContent="現在BMIが20未満です。これ以上の減量を進める前に、担当医・医療スタッフに目標を確認してください。";box.appendChild(caution)}
+  }
+  const dialog=$("rewardCelebration");
+  if(!dialog.open)dialog.showModal();
+}
+async function openRewardDetails(time=null){
+  if(time==="morning"||time==="evening")selectedRewardTime=time;
+  showView("record");
+  $("rewardDetails").open=true;
+  await refreshWeightReward();
+  $("rewardDetails").scrollIntoView({block:"start",behavior:"smooth"});
+}
+async function refreshWeightReward(notify=true){
   if(!["morning","evening"].includes(selectedRewardTime))selectedRewardTime="morning";
   const daily=await getAll(DAILY_STORE),s=loadSettings(),height=numOrNull(s.height);
   const morning=homeWeightStats(daily,"weightMorning",selectedWeightReductionMethod,numOrNull(s.startWeightMorning));
@@ -1679,8 +1715,19 @@ async function refreshWeightReward(){
   document.querySelectorAll("#rewardTimeButtons button").forEach(b=>b.classList.toggle("active",b.dataset.time===selectedRewardTime));
 
   const stats=selectedRewardTime==="morning"?morning:evening;
-  const progress=loadWeightRewardProgress();
-  let unlocked=progress[selectedRewardTime]||0;
+  const progress=loadWeightRewardProgress(),awards=[];
+  // 朝と夜を独立して判定。表示中でない時間帯の新規獲得も見逃さない。
+  for(const [time,series] of [["morning",morning],["evening",evening]]){
+    const before=progress[time],after=newlyEarnedRewardLevel(series,height,before);
+    if(after>before){
+      progress[time]=after;
+      awards.push({time,from:before+1,to:after,lowBMI:series.current/((height/100)**2)<20})
+    }
+  }
+  if(awards.length)saveWeightRewardProgress(progress);
+  updateRewardShortcut(progress);
+  if(notify&&awards.length)showRewardCelebration(awards);
+  const unlocked=progress[selectedRewardTime]||0;
   $("rewardSafety").innerHTML="";
 
   if(!height){
@@ -1708,12 +1755,6 @@ async function refreshWeightReward(){
 
   const currentBMI=stats.current/((height/100)**2);
   const lossPct=Math.max(0,-stats.pct);
-  const currentLevel=Math.max(0,Math.min(30,Math.floor(lossPct+1e-9)));
-
-  // BMI 18.5未満では新規メダルを増やさない
-  if(currentBMI>=18.5 && currentLevel>unlocked){
-    unlocked=currentLevel;progress[selectedRewardTime]=unlocked;saveWeightRewardProgress(progress)
-  }
 
   if(currentBMI<18.5){
     $("rewardSafety").innerHTML=`<div class="reward-warning"><strong>⚠️ 現在BMI ${currentBMI.toFixed(1)}：18.5未満です。</strong><br>低体重に相当するため、これ以上の減量を目標にせず、体重や栄養状態について担当医・医療スタッフに相談してください。新しい減量メダルの獲得は停止しています。</div>`;
@@ -2880,7 +2921,7 @@ function dataURLToBlob(dataURL){
 }
 async function buildBackupPayload(){
   return {
-    app:"生活習慣ケアノート",version:69,exportedAt:new Date().toISOString(),
+    app:"生活習慣ケアノート",version:70,exportedAt:new Date().toISOString(),
     settings:loadSettings(),
     preferences:{
       visitFields:loadVisitFieldSettings(),
@@ -3227,6 +3268,14 @@ document.querySelectorAll("#chartModeButtons button").forEach(b=>b.onclick=()=>{
   drawHomeChart()
 });
 
+$("rewardShortcut").onclick=()=>openRewardDetails();
+$("rewardCelebrationClose").onclick=()=>$("rewardCelebration").close();
+$("rewardCelebration").addEventListener("close",()=>pendingRewardAwards.clear());
+$("rewardCelebrationView").onclick=()=>{
+  const time=pendingRewardAwards.has(selectedRewardTime)?selectedRewardTime:pendingRewardAwards.keys().next().value;
+  $("rewardCelebration").close();
+  openRewardDetails(time)
+};
 document.querySelectorAll("#rewardTimeButtons button").forEach(b=>b.onclick=async()=>{
   selectedRewardTime=b.dataset.time;
   localStorage.setItem(WEIGHT_REWARD_TIME_KEY,selectedRewardTime);
@@ -3235,7 +3284,8 @@ document.querySelectorAll("#rewardTimeButtons button").forEach(b=>b.onclick=asyn
 $("resetRewardBtn").onclick=async()=>{
   if(!confirm("獲得済みの減量メダル記録をリセットしますか？ 体重記録は削除されません。"))return;
   const p=loadWeightRewardProgress();p[selectedRewardTime]=0;saveWeightRewardProgress(p);
-  await refreshWeightReward()
+  // 手動リセット直後の再計算では獲得通知を繰り返さない。
+  await refreshWeightReward(false)
 };
 
 document.querySelectorAll("#weightReductionMethodButtons button").forEach(b=>b.onclick=async()=>{

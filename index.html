@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="生活習慣ケアノート">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>生活習慣ケアノート v69</title>
+<title>生活習慣ケアノート v70</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
   <div class="brand">
     <div class="logo"><img src="./icon-192.png" alt="生活習慣ケアノート アイコン"></div>
     <div>
-      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v69</span></h1>
+      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v70</span></h1>
       <div class="subtitle">体重・血糖・血圧・食事・外来経過をひとつに</div>
     </div>
   </div>
@@ -29,6 +29,11 @@
 <section id="view-record" class="view active">
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin-bottom:0">今日の記録</h2><span class="badge">自動保存 ON</span></div>
+    <button id="rewardShortcut" class="reward-shortcut" type="button">
+      <span class="reward-shortcut-icon" aria-hidden="true">🏅</span>
+      <span class="reward-shortcut-copy"><strong>減量メダルを見る</strong><span id="rewardShortcutCount">開始時BMI 25以上の方が対象</span></span>
+      <span class="reward-shortcut-arrow" aria-hidden="true">›</span>
+    </button>
     <div class="grid2">
       <div><label for="date">日付</label><input type="date" id="date"></div>
       <div><label for="steps">歩数</label><input type="number" id="steps" inputmode="numeric" min="0" step="1" placeholder="例：6500"></div>
@@ -1164,7 +1169,7 @@
     <div class="privacy">
       <strong>このアプリの記録は端末内に保存されます。</strong><br>
       患者さんの記録を病院・GitHub・外部解析サービスへ自動送信する機能はありません。
-      v69では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
+      v70では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
       外部へのJavaScript通信・外部スクリプト実行を制限しています。
     </div>
     <div class="note" style="margin-top:8px">
@@ -1310,6 +1315,16 @@
 
 
 </main>
+
+<dialog id="rewardCelebration" class="reward-celebration" aria-labelledby="rewardCelebrationTitle" aria-describedby="rewardCelebrationMessage">
+  <div class="reward-celebration-icon" aria-hidden="true">🏅</div>
+  <h2 id="rewardCelebrationTitle">新しい減量メダルを獲得しました！</h2>
+  <div id="rewardCelebrationMessage" class="reward-celebration-message" aria-live="polite"></div>
+  <p class="note">日々の記録を続けていますね。メダルは治療目標ではありません。無理のない体重管理を続けましょう。</p>
+  <button id="rewardCelebrationView" type="button">獲得したメダルを見る</button>
+  <button id="rewardCelebrationClose" type="button" class="secondary">閉じる</button>
+  <div class="note reward-celebration-location">記録画面の上部「減量メダルを見る」から、いつでも確認できます。</div>
+</dialog>
 
 <div id="photoEditor" class="photo-editor" role="dialog" aria-modal="true" aria-label="食事写真の編集" aria-hidden="true">
   <div class="photo-editor-shell">

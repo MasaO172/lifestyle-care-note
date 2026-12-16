@@ -823,3 +823,20 @@ body.photo-editor-open{overflow:hidden}
 .meal-history-more{width:100%;font-size:15px;padding:12px;margin-bottom:12px}
 .meal-history-more[hidden]{display:none!important}
 @media(max-width:620px){.meal-history-photos{grid-template-columns:repeat(2,minmax(0,1fr))}.meal-history-date{padding:12px}.meal-history-meal{padding:11px 12px}}
+
+/* v70: 減量メダルの案内と新規獲得通知 */
+.reward-shortcut{display:flex;width:100%;align-items:center;gap:12px;text-align:left;background:#f5faf7;color:#285d54;border:1.5px solid #a8c9bd;border-radius:13px;margin:12px 0;padding:10px 13px;min-height:60px}
+.reward-shortcut-icon{font-size:28px;line-height:1;flex:none}
+.reward-shortcut-copy{flex:1;min-width:0;display:grid;gap:2px}
+.reward-shortcut-copy strong{font-size:15px}.reward-shortcut-copy span{font-size:12px;font-weight:600;color:#536b62}
+.reward-shortcut-arrow{font-size:27px;line-height:1;flex:none}
+#rewardDetails{scroll-margin-top:92px}
+.reward-celebration{width:min(440px,calc(100% - 32px));max-height:85vh;overflow:auto;border:1px solid #d7e5dd;border-radius:20px;padding:22px;color:var(--ink);background:#fff;box-shadow:0 18px 55px rgba(0,0,0,.24);text-align:center}
+.reward-celebration::backdrop{background:rgba(18,32,26,.48)}
+.reward-celebration-icon{font-size:52px;line-height:1.15;margin:0 0 8px}
+.reward-celebration h2{color:var(--accent);font-size:21px;line-height:1.4}
+.reward-celebration-message{display:grid;gap:8px}
+.reward-celebration-award{display:grid;gap:4px;border:1px solid #dfd5b6;background:#fffaf0;border-radius:12px;padding:12px}
+.reward-celebration-award strong{font-size:17px;color:#765b28}.reward-celebration-award span{font-size:14px;color:#48554d}
+.reward-celebration button{display:block;width:100%;margin-top:10px;min-height:44px}
+.reward-celebration-location{margin-top:12px;font-size:12px}
