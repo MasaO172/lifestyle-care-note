@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="生活習慣ケアノート">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>生活習慣ケアノート v70</title>
+<title>生活習慣ケアノート v71</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -19,8 +19,8 @@
   <div class="brand">
     <div class="logo"><img src="./icon-192.png" alt="生活習慣ケアノート アイコン"></div>
     <div>
-      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v70</span></h1>
-      <div class="subtitle">体重・血糖・血圧・食事・外来経過をひとつに</div>
+      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v71</span></h1>
+      <div class="subtitle">体重・血糖・血圧・脈拍・食事・外来経過をひとつに</div>
     </div>
   </div>
 </header>
@@ -41,7 +41,7 @@
     <h3>自宅測定</h3>
     <div class="daily-measure-summary">表示項目：<strong id="dailyMeasureSummary">体重・排便</strong></div>
     <div class="row daily-measure-picker-row" style="margin-top:9px">
-      <button id="dailyMeasureSettingsBtn" class="secondary daily-measure-picker-btn" type="button">＋ 測定項目を追加・変更（体脂肪・筋肉量・血糖・血圧）</button>
+      <button id="dailyMeasureSettingsBtn" class="secondary daily-measure-picker-btn" type="button">＋ 測定項目を追加・変更（体脂肪・筋肉量・血糖・血圧・脈拍）</button>
     </div>
 
     <div id="dailyMeasureSettingsPanel" class="field-picker" style="display:none">
@@ -53,7 +53,7 @@
         <label class="field-picker-option"><input type="checkbox" class="daily-measure-perm-option" value="bodyFat">体脂肪率</label>
         <label class="field-picker-option"><input type="checkbox" class="daily-measure-perm-option" value="muscleMass">筋肉量</label>
         <label class="field-picker-option"><input type="checkbox" class="daily-measure-perm-option" value="smbg">血糖自己測定</label>
-        <label class="field-picker-option"><input type="checkbox" class="daily-measure-perm-option" value="bp">血圧</label>
+        <label class="field-picker-option"><input type="checkbox" class="daily-measure-perm-option" value="bp">血圧・脈拍</label>
       </div>
       <div class="row" style="margin-top:9px">
         <button id="dailyMeasureSaveSettingsBtn" type="button" class="small">この設定を保存</button>
@@ -107,7 +107,7 @@
     </div>
 
     <div data-daily-measure-field="bp" class="daily-measure-hidden" style="margin-top:10px">
-      <div class="section-label">自宅血圧 (mmHg)</div>
+      <div class="section-label">自宅血圧 (mmHg)・脈拍数</div>
       <div class="grid2">
         <div class="bp-pair-wrap">
           <div class="bp-pair-title">☀️ 朝の血圧</div>
@@ -117,6 +117,7 @@
             <input type="number" id="bpMorningDbp" inputmode="numeric" min="30" max="180" step="1" placeholder="70" aria-label="朝の拡張期血圧">
           </div>
           <div class="bp-pair-labels"><span>収縮期（上）</span><span></span><span>拡張期（下）</span></div>
+          <label class="pulse-field" for="pulseMorning">朝の脈拍数（回/分）<input type="number" id="pulseMorning" inputmode="numeric" min="1" max="999" step="1" placeholder="例：72"></label>
         </div>
         <div class="bp-pair-wrap">
           <div class="bp-pair-title">🌙 夜の血圧</div>
@@ -126,9 +127,10 @@
             <input type="number" id="bpEveningDbp" inputmode="numeric" min="30" max="180" step="1" placeholder="68" aria-label="夜の拡張期血圧">
           </div>
           <div class="bp-pair-labels"><span>収縮期（上）</span><span></span><span>拡張期（下）</span></div>
+          <label class="pulse-field" for="pulseEvening">夜の脈拍数（回/分）<input type="number" id="pulseEvening" inputmode="numeric" min="1" max="999" step="1" placeholder="例：72"></label>
         </div>
       </div>
-      <div class="note" style="margin-top:6px">収縮期血圧（上）／拡張期血圧（下）の順に入力してください。</div>
+      <div class="note" style="margin-top:6px">収縮期血圧（上）／拡張期血圧（下）の順に入力してください。脈拍数だけでも記録できます。</div>
     </div>
     <div class="bowel-field">
       <label class="bowel-check-label" for="bowelMovement">
@@ -333,7 +335,7 @@
   </details>
 
   <details class="card chart-details" id="bpChartDetails">
-    <summary>🩺 自宅血圧グラフ</summary>
+    <summary>🩺 自宅血圧・脈拍グラフ</summary>
     <div class="chart-details-body">
       <div class="section-label" style="margin-top:0">グラフの表示方法</div>
       <div class="periods" id="bpChartModeButtons">
@@ -361,6 +363,11 @@
         <div class="note" style="margin-top:0">朝・夜それぞれの収縮期血圧と拡張期血圧の平均値を自動計算します。</div>
         <div id="bpAverageGrid" class="bp-average-grid"></div>
       </div>
+      <div class="section-label">脈拍数（回/分）</div>
+      <div class="chart-wrap"><svg id="pulseChart" viewBox="0 0 720 330" role="img" aria-label="自宅脈拍数の推移"></svg></div>
+      <div class="legend" id="pulseLegend"></div>
+      <div class="note" id="pulseMeans"></div>
+
     </div>
   </details>
 </section>
@@ -385,7 +392,7 @@
       <div class="field-picker-grid">
         <label class="field-picker-option"><input type="checkbox" class="visit-perm-option" value="weight">体重</label>
         <label class="field-picker-option"><input type="checkbox" class="visit-perm-option" value="waist">腹囲</label>
-        <label class="field-picker-option"><input type="checkbox" class="visit-perm-option" value="bp">血圧</label>
+        <label class="field-picker-option"><input type="checkbox" class="visit-perm-option" value="bp">血圧・脈拍</label>
         <label class="field-picker-option"><input type="checkbox" class="visit-perm-option" value="hba1c">HbA1c</label>
         <label class="field-picker-option"><input type="checkbox" class="visit-perm-option" value="ga">グリコアルブミン</label>
         <label class="field-picker-option"><input type="checkbox" class="visit-perm-option" value="medication">薬剤</label>
@@ -465,10 +472,11 @@
       <div data-visit-field="exercise"><label for="visitExercise">運動</label><input type="text" id="visitExercise" placeholder="例：歩行30分/日"></div>
     </div>
 
-    <div class="section-label" data-visit-section="metabolic">血圧・血糖</div>
+    <div class="section-label" data-visit-section="metabolic">血圧・脈拍・血糖</div>
     <div class="grid3">
       <div data-visit-field="bp"><label for="visitSBP">収縮期血圧 (mmHg)</label><input type="number" id="visitSBP" inputmode="numeric"></div>
       <div data-visit-field="bp"><label for="visitDBP">拡張期血圧 (mmHg)</label><input type="number" id="visitDBP" inputmode="numeric"></div>
+      <div data-visit-field="bp"><label for="visitPulse">脈拍数（回/分）</label><input type="number" id="visitPulse" min="1" max="999" step="1" inputmode="numeric"></div>
       <div data-visit-field="glucose"><label for="visitGlucose">血糖 (mg/dL)</label><input type="number" id="visitGlucose" inputmode="decimal" step="0.1"></div>
     </div>
     <div class="grid3">
@@ -1169,7 +1177,7 @@
     <div class="privacy">
       <strong>このアプリの記録は端末内に保存されます。</strong><br>
       患者さんの記録を病院・GitHub・外部解析サービスへ自動送信する機能はありません。
-      v70では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
+      v71では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
       外部へのJavaScript通信・外部スクリプト実行を制限しています。
     </div>
     <div class="note" style="margin-top:8px">

@@ -840,3 +840,8 @@ body.photo-editor-open{overflow:hidden}
 .reward-celebration-award strong{font-size:17px;color:#765b28}.reward-celebration-award span{font-size:14px;color:#48554d}
 .reward-celebration button{display:block;width:100%;margin-top:10px;min-height:44px}
 .reward-celebration-location{margin-top:12px;font-size:12px}
+
+.bp-pair-wrap .pulse-field{display:grid;grid-template-columns:1fr minmax(72px,40%);align-items:center;gap:6px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-weight:700}
+.pulse-field input{text-align:center;font-size:18px;font-weight:800;min-width:0}
+#pulseChart{display:block;width:100%;height:auto}
+#pulseMeans{text-align:center;font-weight:700}

@@ -26,7 +26,7 @@ const photoEditorState={
 const VISIT_FIELD_SETTINGS_KEY="weightControlVisitFieldSettingsV10";
 const DEFAULT_VISIT_FIELDS=["weight","bp","hba1c"];
 const VISIT_FIELD_LABELS={
-  weight:"体重",waist:"腹囲",bp:"血圧",hba1c:"HbA1c",ga:"グリコアルブミン",medication:"薬剤",diet:"食事",exercise:"運動",
+  weight:"体重",waist:"腹囲",bp:"血圧・脈拍",hba1c:"HbA1c",ga:"グリコアルブミン",medication:"薬剤",diet:"食事",exercise:"運動",
   glucose:"血糖",hb:"血色素量 Hb",tc:"総コレステロール",tg:"中性脂肪",hdl:"HDL-C",ldl:"LDL-C",
   ast:"AST",alt:"ALT",ggt:"γ-GTP",ua:"尿酸",cr:"クレアチニン",egfr:"eGFR",protein:"尿蛋白",note:"フリーコメント"
 };
@@ -35,7 +35,7 @@ let visitTemporaryFields=new Set();
 let visitShowAllTemporary=false;
 const DAILY_MEASURE_SETTINGS_KEY="weightControlDailyMeasureSettingsV11";
 const DEFAULT_DAILY_MEASURE_FIELDS=["weight"];
-const DAILY_MEASURE_LABELS={weight:"体重",bodyFat:"体脂肪率",muscleMass:"筋肉量",smbg:"血糖自己測定",bp:"血圧",bowel:"排便あり"};
+const DAILY_MEASURE_LABELS={weight:"体重",bodyFat:"体脂肪率",muscleMass:"筋肉量",smbg:"血糖自己測定",bp:"血圧・脈拍",bowel:"排便あり"};
 const ALL_DAILY_MEASURE_FIELDS=["weight","bodyFat","muscleMass","smbg","bp"];
 const SMBG_KEYS=["bgBeforeBreakfast","bgAfterBreakfast","bgBeforeLunch","bgAfterLunch","bgBeforeDinner","bgAfterDinner","bgBedtime"];
 const SMBG_LABELS={bgBeforeBreakfast:"朝食前",bgAfterBreakfast:"朝食後",bgBeforeLunch:"昼食前",bgAfterLunch:"昼食後",bgBeforeDinner:"夕食前",bgAfterDinner:"夕食後",bgBedtime:"眠前"};
@@ -71,12 +71,12 @@ const saveSettings=obj=>localStorage.setItem(SETTINGS_KEY,JSON.stringify(obj));
 const hasMeaningfulDailyData=r=>{
   if(!r)return false;
   return r.bowelMovement===true ||
-         [r.weightMorning,r.weightEvening,r.bodyFatMorning,r.bodyFatEvening,r.muscleMassMorning,r.muscleMassEvening,r.bpMorningSbp,r.bpMorningDbp,r.bpEveningSbp,r.bpEveningDbp,r.bodyFat,r.muscleMass,r.steps,...SMBG_KEYS.map(k=>r[k])].some(v=>v!==null&&v!==undefined) ||
+         [r.weightMorning,r.weightEvening,r.bodyFatMorning,r.bodyFatEvening,r.muscleMassMorning,r.muscleMassEvening,r.bpMorningSbp,r.bpMorningDbp,r.bpEveningSbp,r.bpEveningDbp,r.pulseMorning,r.pulseEvening,r.bodyFat,r.muscleMass,r.steps,...SMBG_KEYS.map(k=>r[k])].some(v=>v!==null&&v!==undefined) ||
          [r.breakfast,r.lunch,r.dinner,r.snack,r.note].some(v=>String(v||"").trim()!=="");
 };
 const hasMeaningfulVisitData=r=>{
   if(!r)return false;
-  const numericKeys=["weight","waist","sbp","dbp","glucose","hba1c","ga","hb","tc","tg","hdl","ldl","ast","alt","ggt","ua","cr","egfr"];
+  const numericKeys=["weight","waist","sbp","dbp","pulse","glucose","hba1c","ga","hb","tc","tg","hdl","ldl","ast","alt","ggt","ua","cr","egfr"];
   return numericKeys.some(k=>r[k]!==null&&r[k]!==undefined) ||
          [r.medication,r.diet,r.exercise,r.protein,r.note].some(v=>String(v||"").trim()!=="");
 };
@@ -1116,13 +1116,22 @@ function includeRecordedDailyMeasureFields(rec){
   if([rec.bodyFatMorning,rec.bodyFatEvening,rec.bodyFat].some(v=>v!==null&&v!==undefined))dailyMeasureTemporaryFields.add("bodyFat");
   if([rec.muscleMassMorning,rec.muscleMassEvening,rec.muscleMass].some(v=>v!==null&&v!==undefined))dailyMeasureTemporaryFields.add("muscleMass");
   if(SMBG_KEYS.some(k=>rec[k]!==null&&rec[k]!==undefined))dailyMeasureTemporaryFields.add("smbg");
-  if([rec.bpMorningSbp,rec.bpMorningDbp,rec.bpEveningSbp,rec.bpEveningDbp].some(v=>v!==null&&v!==undefined))dailyMeasureTemporaryFields.add("bp");
+  if([rec.bpMorningSbp,rec.bpMorningDbp,rec.bpEveningSbp,rec.bpEveningDbp,rec.pulseMorning,rec.pulseEvening].some(v=>v!==null&&v!==undefined))dailyMeasureTemporaryFields.add("bp");
   applyDailyMeasureVisibility();
 }
 
 
 /* 日常記録 */
 let loadedLegacyBodyFat=null,loadedLegacyMuscleMass=null,currentBowelMovement=false;
+function pulseValue(id){
+  const input=$(id);
+  return input.validity.valid?numOrNull(input.value):null;
+}
+function validPulseInputs(ids,status){
+  if(ids.every(id=>$(id).validity.valid))return true;
+  setSaveStatus(status,"脈拍数は1〜999の整数で入力してください。保存していません。","warn");
+  return false;
+}
 function dailyFormToRecord(){
   return{
     date:$("date").value,weightMorning:numOrNull($("weightMorning").value),weightEvening:numOrNull($("weightEvening").value),
@@ -1131,6 +1140,7 @@ function dailyFormToRecord(){
     bgBeforeBreakfast:numOrNull($("bgBeforeBreakfast").value),bgAfterBreakfast:numOrNull($("bgAfterBreakfast").value),
     bgBeforeLunch:numOrNull($("bgBeforeLunch").value),bgAfterLunch:numOrNull($("bgAfterLunch").value),
     bgBeforeDinner:numOrNull($("bgBeforeDinner").value),bgAfterDinner:numOrNull($("bgAfterDinner").value),bgBedtime:numOrNull($("bgBedtime").value),
+    pulseMorning:pulseValue("pulseMorning"),pulseEvening:pulseValue("pulseEvening"),
     bpMorningSbp:numOrNull($("bpMorningSbp").value),bpMorningDbp:numOrNull($("bpMorningDbp").value),
     bpEveningSbp:numOrNull($("bpEveningSbp").value),bpEveningDbp:numOrNull($("bpEveningDbp").value),
     bowelMovement:currentBowelMovement===true,
@@ -1146,6 +1156,7 @@ function setDailyForm(rec){
   $("bodyFatMorning").value=rec?.bodyFatMorning??"";$("bodyFatEvening").value=rec?.bodyFatEvening??"";
   $("muscleMassMorning").value=rec?.muscleMassMorning??"";$("muscleMassEvening").value=rec?.muscleMassEvening??"";
   SMBG_KEYS.forEach(k=>$(k).value=rec?.[k]??"");
+  $("pulseMorning").value=rec?.pulseMorning??"";$("pulseEvening").value=rec?.pulseEvening??"";
   $("bpMorningSbp").value=rec?.bpMorningSbp??"";$("bpMorningDbp").value=rec?.bpMorningDbp??"";
   $("bpEveningSbp").value=rec?.bpEveningSbp??"";$("bpEveningDbp").value=rec?.bpEveningDbp??"";
   currentBowelMovement=rec?.bowelMovement===true;
@@ -1180,6 +1191,7 @@ async function loadDate(date){
   isLoadingDaily=false;
 }
 async function saveCurrent(auto=false){
+  if(!validPulseInputs(["pulseMorning","pulseEvening"],"saveStatus"))return;
   const rec=dailyFormToRecord();
   if(!rec.date){
     setSaveStatus("saveStatus","日付を入力してください。","warn");return
@@ -1194,9 +1206,10 @@ async function saveCurrent(auto=false){
   await putItem(DAILY_STORE,rec);
   clearDraftSync(DAILY_DRAFT_KEY);
   setSaveStatus("saveStatus","保存済み ✓","ok");
-  if(!auto)await refreshAll(); else {await refreshSummary();await refreshWeightReward(); if($("view-chart").classList.contains("active")){await drawHomeChart();await drawSmbgChart()}}
+  if(!auto)await refreshAll(); else {await refreshSummary();await refreshWeightReward(); if($("view-chart").classList.contains("active")){await drawHomeChart();await drawSmbgChart();await drawBpChart()}}
 }
 function scheduleDailyAutoSave(delay=700){
+  if(!validPulseInputs(["pulseMorning","pulseEvening"],"saveStatus"))return;
   if(isLoadingDaily)return;
   const rec=dailyFormToRecord();
   saveDraftSync(DAILY_DRAFT_KEY,rec); // 閉じる直前でも同期的に退避
@@ -1412,7 +1425,7 @@ function renderMedicationTimeline(container,records){
 }
 
 /* 外来記録 */
-const visitIds=["visitWeight","visitWaist","visitSBP","visitDBP","visitGlucose","visitHbA1c","visitGA","visitHb","visitTC","visitTG","visitHDL","visitLDL","visitAST","visitALT","visitGGT","visitUA","visitCr","visitEGFR"];
+const visitIds=["visitWeight","visitWaist","visitSBP","visitDBP","visitPulse","visitGlucose","visitHbA1c","visitGA","visitHb","visitTC","visitTG","visitHDL","visitLDL","visitAST","visitALT","visitGGT","visitUA","visitCr","visitEGFR"];
 function calculateABSI(weightKg,waistCm,heightCm){
   const w=Number(weightKg),wc=Number(waistCm)/100,h=Number(heightCm)/100;
   if(!Number.isFinite(w)||!Number.isFinite(wc)||!Number.isFinite(h)||w<=0||wc<=0||h<=0)return null;
@@ -1468,7 +1481,7 @@ function visitFormToRecord(){
     exercise:$("visitExercise").value.trim(),protein:$("visitProtein").value.trim(),note:$("visitNote").value.trim(),
     absiAge:numOrNull($("visitAbsiAge").value),absiSex:$("visitAbsiSex").value,
     updatedAt:new Date().toISOString()};
-  const map={visitWeight:"weight",visitWaist:"waist",visitSBP:"sbp",visitDBP:"dbp",visitGlucose:"glucose",visitHbA1c:"hba1c",visitGA:"ga",visitHb:"hb",
+  const map={visitWeight:"weight",visitWaist:"waist",visitSBP:"sbp",visitDBP:"dbp",visitPulse:"pulse",visitGlucose:"glucose",visitHbA1c:"hba1c",visitGA:"ga",visitHb:"hb",
     visitTC:"tc",visitTG:"tg",visitHDL:"hdl",visitLDL:"ldl",visitAST:"ast",visitALT:"alt",visitGGT:"ggt",
     visitUA:"ua",visitCr:"cr",visitEGFR:"egfr"};
   Object.entries(map).forEach(([id,key])=>r[key]=numOrNull($(id).value));return r
@@ -1477,7 +1490,7 @@ function setVisitForm(r){
   $("visitDate").value=r?.date||todayISO();$("visitMedication").value=r?.medication??"";
   $("visitDiet").value=r?.diet??"";$("visitExercise").value=r?.exercise??"";$("visitProtein").value=r?.protein??"";
   $("visitNote").value=r?.note??"";
-  const map={visitWeight:"weight",visitWaist:"waist",visitSBP:"sbp",visitDBP:"dbp",visitGlucose:"glucose",visitHbA1c:"hba1c",visitGA:"ga",visitHb:"hb",
+  const map={visitWeight:"weight",visitWaist:"waist",visitSBP:"sbp",visitDBP:"dbp",visitPulse:"pulse",visitGlucose:"glucose",visitHbA1c:"hba1c",visitGA:"ga",visitHb:"hb",
     visitTC:"tc",visitTG:"tg",visitHDL:"hdl",visitLDL:"ldl",visitAST:"ast",visitALT:"alt",visitGGT:"ggt",
     visitUA:"ua",visitCr:"cr",visitEGFR:"egfr"};
   Object.entries(map).forEach(([id,key])=>$(id).value=r?.[key]??"");
@@ -1503,6 +1516,7 @@ async function loadVisit(date){
   isLoadingVisit=false;
 }
 async function saveVisit(auto=false){
+  if(!validPulseInputs(["visitPulse"],"visitStatus"))return;
   const r=visitFormToRecord();
   if(!r.date){
     setSaveStatus("visitStatus","受診日を入力してください。","warn");return
@@ -1519,6 +1533,7 @@ async function saveVisit(auto=false){
   if(!auto)await refreshAll(); else {await refreshSummary(); if($("view-outpatient").classList.contains("active")){await drawVisitCharts();await renderVisits()}}
 }
 function scheduleVisitAutoSave(delay=700){
+  if(!validPulseInputs(["visitPulse"],"visitStatus"))return;
   if(isLoadingVisit)return;
   const r=visitFormToRecord();
   saveDraftSync(VISIT_DRAFT_KEY,r);
@@ -2373,23 +2388,40 @@ async function drawBpChart(){
   const svg=$("bpChart");if(!svg)return;
   const records=dateRangeFilter(await getAll(DAILY_STORE),selectedBpPeriod).sort((a,b)=>a.date.localeCompare(b.date));
   renderBpAverages(records);
+  const separate=selectedBpChartMode==="separate";
+  $("pulseLegend").innerHTML=separate?'<span><i style="background:#78459a"></i>朝の脈拍</span><span><i style="background:#2768af"></i>夜の脈拍（破線）</span>':'<span><i style="background:#78459a"></i>脈拍数（朝→夜）</span>';
+  $("pulseMeans").textContent=["pulseMorning","pulseEvening"].map((key,i)=>{
+    const {mean,n}=meanOfRecordKey(records,key);
+    return (i?"夜":"朝")+"の平均 "+(n?mean.toFixed(0)+" 回/分（"+n+"件）":"—");
+  }).join("　");
+  renderHomeVitals($("pulseChart"),records,true);
+  renderHomeVitals(svg,records,false);
+}
+function renderHomeVitals(svg,records,pulse){
   svg.innerHTML="";
-  const keys=["bpMorningSbp","bpMorningDbp","bpEveningSbp","bpEveningDbp"];
+  const keys=pulse?["pulseMorning","pulseEvening"]:["bpMorningSbp","bpMorningDbp","bpEveningSbp","bpEveningDbp"];
   const values=[];records.forEach(r=>keys.forEach(k=>{if(r[k]!==null&&r[k]!==undefined)values.push(Number(r[k]))}));
-  if(!values.length){svg.appendChild(svgEl("text",{x:360,y:205,"text-anchor":"middle",fill:"#788783","font-size":"20"},"この期間に自宅血圧の記録がありません"));return}
-  const W=720,H=410,L=58,R=18,T=22,B=62;
+  if(!values.length){svg.appendChild(svgEl("text",{x:360,y:pulse?165:205,"text-anchor":"middle",fill:"#788783","font-size":"20"},pulse?"この期間に脈拍数の記録がありません":"この期間に自宅血圧の記録がありません"));return}
+  const W=720,H=pulse?330:410,L=58,R=18,T=22,B=62;
   const HOME_BP_TARGET_SBP=125,HOME_BP_TARGET_DBP=75;
   let yMin=Math.max(20,Math.floor((Math.min(...values)-15)/10)*10),yMax=Math.ceil((Math.max(...values)+15)/10)*10;
   yMin=Math.min(yMin,HOME_BP_TARGET_DBP-10);
   yMax=Math.max(yMax,HOME_BP_TARGET_SBP+15);
   if(yMax-yMin<80){const mid=(yMin+yMax)/2;yMin=Math.max(20,Math.floor((mid-40)/10)*10);yMax=Math.ceil((mid+40)/10)*10}
+  let tick=20;
+  if(pulse){
+    const low=Math.min(...values),high=Math.max(...values);
+    tick=Math.max(10,Math.ceil((high-low)/60)*10);
+    yMin=Math.max(0,Math.floor((low-5)/tick)*tick);
+    yMax=Math.max(yMin+4*tick,Math.ceil((high+5)/tick)*tick);
+  }
   const yFor=v=>T+(yMax-v)/(yMax-yMin)*(H-T-B);
-  const tickStart=Math.ceil(yMin/20)*20;
-  for(let v=tickStart;v<=yMax;v+=20){const y=yFor(v);svg.appendChild(svgEl("line",{x1:L,y1:y,x2:W-R,y2:y,stroke:"#d8e1de","stroke-width":"1"}));svg.appendChild(svgEl("text",{x:L-8,y:y+4,"text-anchor":"end",fill:"#40524e","font-size":"13","font-weight":"700"},String(v)))}
-  svg.appendChild(svgEl("text",{x:16,y:18,fill:"#40524e","font-size":"13","font-weight":"700"},"mmHg"));
+  const tickStart=Math.ceil(yMin/tick)*tick;
+  for(let v=tickStart;v<=yMax;v+=tick){const y=yFor(v);svg.appendChild(svgEl("line",{x1:L,y1:y,x2:W-R,y2:y,stroke:"#d8e1de","stroke-width":"1"}));svg.appendChild(svgEl("text",{x:L-8,y:y+4,"text-anchor":"end",fill:"#40524e","font-size":"13","font-weight":"700"},String(v)))}
+  svg.appendChild(svgEl("text",{x:16,y:18,fill:"#40524e","font-size":"13","font-weight":"700"},pulse?"回/分":"mmHg"));
 
   // JSH2025の家庭血圧降圧目標（一般的な目安）を太く濃い基準線で表示
-  [
+  if(!pulse)[
     {v:HOME_BP_TARGET_SBP,label:"収縮期 125"},
     {v:HOME_BP_TARGET_DBP,label:"拡張期 75"}
   ].forEach(t=>{
@@ -2399,13 +2431,14 @@ async function drawBpChart(){
     svg.appendChild(svgEl("text",{x:W-R-5,y:y-6,"text-anchor":"end",fill:"#263a35","font-size":"13","font-weight":"900"},t.label))
   });
 
-  const drawLine=(points,color,label,dash="")=>{let prev=null;points.forEach(p=>{if(p.value===null||p.value===undefined){prev=null;return}const x=p.x,y=yFor(Number(p.value));if(prev)svg.appendChild(svgEl("line",{x1:prev.x,y1:prev.y,x2:x,y2:y,stroke:color,"stroke-width":"2.8","stroke-linecap":"round","stroke-dasharray":dash}));const c=svgEl("circle",{cx:x,cy:y,r:"4.2",fill:color,stroke:"#fff","stroke-width":"1.3"});const valueText=`${Number(p.value).toFixed(0)} mmHg`;const pointLabel=[p.part||"",label].filter(Boolean).join(" ");c.appendChild(svgEl("title",{},`${p.date} ${pointLabel} ${valueText}`));svg.appendChild(c);makePointInteractive(svg,c,x,y,valueText,p.date,pointLabel,`${p.date} ${pointLabel} ${valueText}`);prev={x,y}})};
+  const drawLine=(points,color,label,dash="")=>{let prev=null;points.forEach(p=>{if(p.value===null||p.value===undefined){prev=null;return}const x=p.x,y=yFor(Number(p.value));if(prev)svg.appendChild(svgEl("line",{x1:prev.x,y1:prev.y,x2:x,y2:y,stroke:color,"stroke-width":"2.8","stroke-linecap":"round","stroke-dasharray":dash}));const c=svgEl("circle",{cx:x,cy:y,r:"4.2",fill:color,stroke:"#fff","stroke-width":"1.3"});const valueText=`${Number(p.value).toFixed(0)} ${pulse?"回/分":"mmHg"}`;const pointLabel=[p.part||"",label].filter(Boolean).join(" ");c.appendChild(svgEl("title",{},`${p.date} ${pointLabel} ${valueText}`));svg.appendChild(c);makePointInteractive(svg,c,x,y,valueText,p.date,pointLabel,`${p.date} ${pointLabel} ${valueText}`);prev={x,y}})};
   if(selectedBpChartMode==="continuous"){
-    const slots=[];records.forEach(r=>{slots.push({date:r.date,part:"朝",sbp:r.bpMorningSbp,dbp:r.bpMorningDbp});slots.push({date:r.date,part:"夜",sbp:r.bpEveningSbp,dbp:r.bpEveningDbp})});
+    const slots=[];records.forEach(r=>{slots.push({date:r.date,part:"朝",pulse:r.pulseMorning,sbp:r.bpMorningSbp,dbp:r.bpMorningDbp});slots.push({date:r.date,part:"夜",pulse:r.pulseEvening,sbp:r.bpEveningSbp,dbp:r.bpEveningDbp})});
     const xFor=i=>slots.length<=1?(L+W-R)/2:L+i/Math.max(1,slots.length-1)*(W-L-R);
     const maxLabels=records.length<=14?7:6,step=Math.max(1,Math.ceil(records.length/maxLabels));
     records.forEach((r,di)=>{if(di%step!==0&&di!==records.length-1)return;const x=(xFor(di*2)+xFor(di*2+1))/2;svg.appendChild(svgEl("text",{x,y:H-20,"text-anchor":"middle",fill:"#40524e","font-size":"13","font-weight":"700"},r.date.slice(5).replace("-","/")))});
     if(slots.length<=60)slots.forEach((p,i)=>svg.appendChild(svgEl("text",{x:xFor(i),y:H-39,"text-anchor":"middle",fill:"#53645f","font-size":"10.5","font-weight":"700"},p.part)));
+    if(pulse)return drawLine(slots.map((p,i)=>({...p,value:p.pulse,x:xFor(i)})),"#78459a","脈拍数");
     drawLine(slots.map((p,i)=>({date:p.date,part:p.part,value:p.sbp,x:xFor(i)})),"#2f6f65","収縮期");
     drawLine(slots.map((p,i)=>({date:p.date,part:p.part,value:p.dbp,x:xFor(i)})),"#b06d47","拡張期");
   }else{
@@ -2414,6 +2447,10 @@ async function drawBpChart(){
     for(let i=0;i<ticks;i++){
       const di=Math.round(i*(dates.length-1)/Math.max(1,ticks-1)),d=dates[di];
       svg.appendChild(svgEl("text",{x:xFor(d),y:H-20,"text-anchor":"middle",fill:"#40524e","font-size":"13","font-weight":"700"},d.slice(5).replace("-","/")))
+    }
+    if(pulse){
+      drawLine(records.map(r=>({date:r.date,part:"朝",value:r.pulseMorning,x:xFor(r.date)})),"#78459a","脈拍数");
+      return drawLine(records.map(r=>({date:r.date,part:"夜",value:r.pulseEvening,x:xFor(r.date)})),"#2768af","脈拍数","7 5");
     }
     drawLine(records.map(r=>({date:r.date,part:"朝",value:r.bpMorningSbp,x:xFor(r.date)})),"#2f6f65","収縮期");
     drawLine(records.map(r=>({date:r.date,part:"夜",value:r.bpEveningSbp,x:xFor(r.date)})),"#2f6f65","収縮期","7 5");
@@ -2736,7 +2773,7 @@ async function renderHistory(){
     const meals=[r.breakfast,r.lunch,r.dinner,r.snack].filter(Boolean).join(" / ");
     const el=document.createElement("div");el.className="history-item";
     el.innerHTML=`<div class="history-top"><div><div class="history-date">${escapeHtml(r.date.replaceAll("-","/"))}</div>
-    <div class="history-weight">${escapeHtml([w1,w2,bf1,bf2,mm1,mm2,legacyBody,legacyMuscle,bgText?`血糖 ${bgText} mg/dL`:"",bpMorning,bpEvening,bowel].filter(Boolean).join("　")||"自宅測定記録なし")}</div></div>
+    <div class="history-weight">${escapeHtml([w1,w2,bf1,bf2,mm1,mm2,legacyBody,legacyMuscle,bgText?`血糖 ${bgText} mg/dL`:"",bpMorning,r.pulseMorning!=null?`朝脈拍 ${r.pulseMorning} 回/分`:"",bpEvening,r.pulseEvening!=null?`夜脈拍 ${r.pulseEvening} 回/分`:"",bowel].filter(Boolean).join("　")||"自宅測定記録なし")}</div></div>
     <div class="row"><button class="small secondary edit">編集</button><button class="small danger del">削除</button></div></div>
     <div class="history-meals">${escapeHtml(meals||r.note||"")}</div>`;
     el.querySelector(".edit").onclick=async()=>{showView("record");await loadDate(r.date);window.scrollTo({top:0,behavior:"smooth"})};
@@ -2764,7 +2801,7 @@ async function renderVisits(){
       labChip("ABSI z",absiZ!==null?(absiZ>=0?"+":"")+absiZ.toFixed(2):null,""),
       labChip("HbA1c",r.hba1c!==null&&r.hba1c!==undefined?Number(r.hba1c).toFixed(1):null,"%"),
       labChip("GA",r.ga!==null&&r.ga!==undefined?Number(r.ga).toFixed(1):null,"%"),
-      labChip("血圧",(r.sbp!==null||r.dbp!==null)?`${r.sbp??"—"}/${r.dbp??"—"}`:null,"mmHg"),labChip("血糖",r.glucose,"mg/dL"),
+      labChip("血圧",(r.sbp!==null||r.dbp!==null)?`${r.sbp??"—"}/${r.dbp??"—"}`:null,"mmHg"),labChip("脈拍数",r.pulse??null,"回/分"),labChip("血糖",r.glucose,"mg/dL"),
       labChip("LDL-C",r.ldl,"mg/dL"),labChip("TG",r.tg,"mg/dL"),labChip("尿酸",r.ua,"mg/dL"),labChip("eGFR",r.egfr,"")
     ].join("");
     const el=document.createElement("div");el.className="visit-item";
@@ -2921,7 +2958,7 @@ function dataURLToBlob(dataURL){
 }
 async function buildBackupPayload(){
   return {
-    app:"生活習慣ケアノート",version:70,exportedAt:new Date().toISOString(),
+    app:"生活習慣ケアノート",version:71,exportedAt:new Date().toISOString(),
     settings:loadSettings(),
     preferences:{
       visitFields:loadVisitFieldSettings(),
@@ -3137,12 +3174,12 @@ async function exportJSON(){
   }
 }
 async function exportDailyCSV(){
-  const rows=await getAll(DAILY_STORE),header=["date","weightMorning","weightEvening","bodyFatMorning","bodyFatEvening","muscleMassMorning","muscleMassEvening","bgBeforeBreakfast","bgAfterBreakfast","bgBeforeLunch","bgAfterLunch","bgBeforeDinner","bgAfterDinner","bgBedtime","bpMorningSbp","bpMorningDbp","bpEveningSbp","bpEveningDbp","bowelMovement","bodyFat","muscleMass","steps","breakfast","lunch","dinner","snack","note"],q=v=>`"${String(v??"").replaceAll('"','""')}"`;
+  const rows=await getAll(DAILY_STORE),header=["date","weightMorning","weightEvening","bodyFatMorning","bodyFatEvening","muscleMassMorning","muscleMassEvening","bgBeforeBreakfast","bgAfterBreakfast","bgBeforeLunch","bgAfterLunch","bgBeforeDinner","bgAfterDinner","bgBedtime","bpMorningSbp","bpMorningDbp","bpEveningSbp","bpEveningDbp","pulseMorning","pulseEvening","bowelMovement","bodyFat","muscleMass","steps","breakfast","lunch","dinner","snack","note"],q=v=>`"${String(v??"").replaceAll('"','""')}"`;
   const csv="\uFEFF"+[header.join(","),...rows.map(r=>header.map(k=>q(r[k])).join(","))].join("\n");
   downloadBlob(csv,`lifestyle-care-note-daily-${todayISO()}.csv`,"text/csv;charset=utf-8")
 }
 async function exportVisitCSV(){
-  const rows=await getAll(VISIT_STORE),header=["date","weight","waist","absi","hba1c","ga","sbp","dbp","glucose","tc","tg","hdl","ldl","ast","alt","ggt","ua","cr","egfr","protein","hb","medication","diet","exercise","note"],q=v=>`"${String(v??"").replaceAll('"','""')}"`;
+  const rows=await getAll(VISIT_STORE),header=["date","weight","waist","absi","hba1c","ga","sbp","dbp","pulse","glucose","tc","tg","hdl","ldl","ast","alt","ggt","ua","cr","egfr","protein","hb","medication","diet","exercise","note"],q=v=>`"${String(v??"").replaceAll('"','""')}"`;
   const height=loadSettings().height;
   const csv="\uFEFF"+[header.join(","),...rows.map(r=>header.map(k=>q(k==="absi"?calculateABSI(r.weight,r.waist,height):r[k])).join(","))].join("\n");
   downloadBlob(csv,`lifestyle-care-note-outpatient-${todayISO()}.csv`,"text/csv;charset=utf-8")
@@ -3184,7 +3221,7 @@ async function importBackupData(data,includePhotos=false){
       selectedSmbgChartMode=data.preferences.smbgChartMode;
       localStorage.setItem(SMBG_CHART_MODE_KEY,selectedSmbgChartMode);
     }
-    if(["continuous","morning","evening"].includes(data.preferences.bpChartMode)){
+    if(["continuous","morning","evening","separate"].includes(data.preferences.bpChartMode)){
       selectedBpChartMode=data.preferences.bpChartMode;
       localStorage.setItem(BP_CHART_MODE_KEY,selectedBpChartMode);
     }
@@ -3504,13 +3541,13 @@ $("bowelMovement").addEventListener("change",e=>{
 });
 
 // 日常記録：文字入力・数値入力のたびに下書きを即時退避し、少し待って自動保存
-["weightMorning","weightEvening","bodyFatMorning","bodyFatEvening","muscleMassMorning","muscleMassEvening",...SMBG_KEYS,"bpMorningSbp","bpMorningDbp","bpEveningSbp","bpEveningDbp","steps","breakfast","lunch","dinner","snack","note"].forEach(id=>{
+["weightMorning","weightEvening","bodyFatMorning","bodyFatEvening","muscleMassMorning","muscleMassEvening",...SMBG_KEYS,"bpMorningSbp","bpMorningDbp","bpEveningSbp","bpEveningDbp","pulseMorning","pulseEvening","steps","breakfast","lunch","dinner","snack","note"].forEach(id=>{
   $(id).addEventListener("input",()=>scheduleDailyAutoSave(700));
   $(id).addEventListener("change",()=>scheduleDailyAutoSave(100));
   $(id).addEventListener("blur",()=>scheduleDailyAutoSave(100));
 });
 // 外来記録も同様に自動保存
-["visitWeight","visitWaist","visitAbsiAge","visitAbsiSex","visitMedication","visitDiet","visitExercise","visitSBP","visitDBP","visitGlucose","visitHbA1c","visitGA","visitHb",
+["visitWeight","visitWaist","visitAbsiAge","visitAbsiSex","visitMedication","visitDiet","visitExercise","visitSBP","visitDBP","visitPulse","visitGlucose","visitHbA1c","visitGA","visitHb",
  "visitTC","visitTG","visitHDL","visitLDL","visitAST","visitALT","visitGGT","visitUA","visitCr","visitEGFR","visitProtein","visitNote"].forEach(id=>{
   $(id).addEventListener("input",()=>scheduleVisitAutoSave(700));
   $(id).addEventListener("change",()=>scheduleVisitAutoSave(100));
@@ -3561,11 +3598,11 @@ $("importPhotoBackupInput").onchange=async e=>{
 // 次回起動時に復元し、その後IndexedDBへ自動保存する。
 function snapshotDraftsBeforeClose(){
   try{
-    if(!isLoadingDaily){
+    if(!isLoadingDaily&&$("pulseMorning").validity.valid&&$("pulseEvening").validity.valid){
       const r=dailyFormToRecord();
       if(hasMeaningfulDailyData(r))saveDraftSync(DAILY_DRAFT_KEY,r);
     }
-    if(!isLoadingVisit){
+    if(!isLoadingVisit&&$("visitPulse").validity.valid){
       const r=visitFormToRecord();
       if(hasMeaningfulVisitData(r))saveDraftSync(VISIT_DRAFT_KEY,r);
     }
