@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="生活習慣ケアノート">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>生活習慣ケアノート v71</title>
+<title>生活習慣ケアノート v72</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
   <div class="brand">
     <div class="logo"><img src="./icon-192.png" alt="生活習慣ケアノート アイコン"></div>
     <div>
-      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v71</span></h1>
+      <h1>生活習慣ケアノート <span style="font-size:12px;font-weight:600;color:#7b8985">v72</span></h1>
       <div class="subtitle">体重・血糖・血圧・脈拍・食事・外来経過をひとつに</div>
     </div>
   </div>
@@ -366,7 +366,11 @@
       <div class="section-label">脈拍数（回/分）</div>
       <div class="chart-wrap"><svg id="pulseChart" viewBox="0 0 720 330" role="img" aria-label="自宅脈拍数の推移"></svg></div>
       <div class="legend" id="pulseLegend"></div>
-      <div class="note" id="pulseMeans"></div>
+      <div style="margin-top:14px">
+        <div class="section-label" style="margin-top:0">表示期間内の平均脈拍数</div>
+        <div class="note" style="margin-top:0">朝・夜それぞれの脈拍数の平均値を自動計算します。</div>
+        <div class="bp-average-grid" id="pulseMeans" aria-live="polite"></div>
+      </div>
 
     </div>
   </details>
@@ -1177,7 +1181,7 @@
     <div class="privacy">
       <strong>このアプリの記録は端末内に保存されます。</strong><br>
       患者さんの記録を病院・GitHub・外部解析サービスへ自動送信する機能はありません。
-      v71では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
+      v72では、外部スクリプトを読み込まず、Content Security Policy（CSP）で
       外部へのJavaScript通信・外部スクリプト実行を制限しています。
     </div>
     <div class="note" style="margin-top:8px">

@@ -2372,28 +2372,26 @@ function meanOfRecordKey(records,key){
   const v=records.map(r=>r[key]).filter(x=>x!==null&&x!==undefined&&Number.isFinite(Number(x))).map(Number);
   return {mean:v.length?v.reduce((a,b)=>a+b,0)/v.length:null,n:v.length}
 }
-function renderBpAverages(records){
-  const box=$("bpAverageGrid");if(!box)return;
-  const defs=[
-    ["朝 収縮期","bpMorningSbp"],["朝 拡張期","bpMorningDbp"],
-    ["夜 収縮期","bpEveningSbp"],["夜 拡張期","bpEveningDbp"]
-  ];
+function renderVitalAverages(records,id,unit,defs){
+  const box=$(id);if(!box)return;
   box.innerHTML=defs.map(([label,key])=>{
     const s=meanOfRecordKey(records,key);
-    return `<div class="bp-average-card"><div class="bp-average-label">${label}</div><div class="bp-average-value">${s.mean===null?"—":s.mean.toFixed(0)}${s.mean===null?"":' <span class="bp-average-unit">mmHg</span>'}</div><div class="bp-average-n">${s.n?s.n+"回の平均":"記録なし"}</div></div>`
+    return `<div class="bp-average-card"><div class="bp-average-label">${label}</div><div class="bp-average-value">${s.mean===null?"—":s.mean.toFixed(0)}${s.mean===null?"":' <span class="bp-average-unit">'+unit+'</span>'}</div><div class="bp-average-n">${s.n?s.n+"回の平均":"記録なし"}</div></div>`
   }).join("")
 }
 async function drawBpChart(){
   updateBpChartModeUI();
   const svg=$("bpChart");if(!svg)return;
   const records=dateRangeFilter(await getAll(DAILY_STORE),selectedBpPeriod).sort((a,b)=>a.date.localeCompare(b.date));
-  renderBpAverages(records);
+  renderVitalAverages(records,"bpAverageGrid","mmHg",[
+    ["朝 収縮期","bpMorningSbp"],["朝 拡張期","bpMorningDbp"],
+    ["夜 収縮期","bpEveningSbp"],["夜 拡張期","bpEveningDbp"]
+  ]);
+  renderVitalAverages(records,"pulseMeans","回/分",[
+    ["朝の脈拍数","pulseMorning"],["夜の脈拍数","pulseEvening"]
+  ]);
   const separate=selectedBpChartMode==="separate";
   $("pulseLegend").innerHTML=separate?'<span><i style="background:#78459a"></i>朝の脈拍</span><span><i style="background:#2768af"></i>夜の脈拍（破線）</span>':'<span><i style="background:#78459a"></i>脈拍数（朝→夜）</span>';
-  $("pulseMeans").textContent=["pulseMorning","pulseEvening"].map((key,i)=>{
-    const {mean,n}=meanOfRecordKey(records,key);
-    return (i?"夜":"朝")+"の平均 "+(n?mean.toFixed(0)+" 回/分（"+n+"件）":"—");
-  }).join("　");
   renderHomeVitals($("pulseChart"),records,true);
   renderHomeVitals(svg,records,false);
 }
@@ -2958,7 +2956,7 @@ function dataURLToBlob(dataURL){
 }
 async function buildBackupPayload(){
   return {
-    app:"生活習慣ケアノート",version:71,exportedAt:new Date().toISOString(),
+    app:"生活習慣ケアノート",version:72,exportedAt:new Date().toISOString(),
     settings:loadSettings(),
     preferences:{
       visitFields:loadVisitFieldSettings(),
